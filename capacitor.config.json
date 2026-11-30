@@ -1,0 +1,8 @@
+{
+  "appId": "com.upamanyu.ludorealms",
+  "appName": "Ludo Realms",
+  "webDir": "www",
+  "android": {
+    "backgroundColor": "#0b0a2a"
+  }
+}

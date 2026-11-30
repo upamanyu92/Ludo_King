@@ -1,0 +1,27 @@
+{
+  "name": "ludo-realms",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Ludo Realms: a themed Ludo game for the web and Android, with CPU players and 2-player Bluetooth.",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test",
+    "serve": "node build.mjs && npx --yes serve www",
+    "android:sync": "node build.mjs && cap sync android",
+    "android:open": "cap open android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^8.6.3",
+    "@capacitor/core": "^8.6.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8.6.3",
+    "@fontsource-variable/baloo-2": "^5.3.0",
+    "@fontsource/almendra": "^5.3.0",
+    "@fontsource/bangers": "^5.3.0",
+    "@fontsource/oxanium": "^5.3.0",
+    "@fontsource/pirata-one": "^5.3.0",
+    "esbuild": "^0.28.2"
+  }
+}

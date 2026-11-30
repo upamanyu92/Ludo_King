@@ -1,0 +1,920 @@
+// The canvas renderer: scenery, board, animated tokens, effects, speech
+// bubbles and the big "cameo" ribbon. It owns the frame loop and a small
+// tween queue that every game animation runs on, so one speed setting scales
+// everything.
+
+import { pointOf, absIndex, YARD_POS, HOME_POS, LAST_TRACK_POS, YARD_ORIGIN, STAR_CELLS, TRACK } from './board.js';
+import { drawBoard, boardMetrics } from './boardart.js';
+import { Backdrop } from './backdrop.js';
+import { Fx } from './fx.js';
+import { drawCharacter, drawPortrait, newAnim, tickAnim } from './characters.js';
+import { TAU, clamp, lerp, ease, rgba, rand, roundRectPath } from './util.js';
+import { getTheme, UI_FONT_STACK } from './themes.js';
+
+const INK = '#1d1233';
+const YARD_SCALE = 1.28;
+const HOME_SCALE = 0.62;
+const TOKEN_UNIT = 1.08; // character unit size, in cells
+const STACKS = {
+  2: { s: 0.8, at: [[-0.2, 0], [0.2, 0]] },
+  3: { s: 0.72, at: [[-0.22, 0.12], [0.22, 0.12], [0, -0.16]] },
+  4: { s: 0.66, at: [[-0.2, -0.16], [0.2, -0.16], [-0.2, 0.16], [0.2, 0.16]] },
+};
+
+class Tweens {
+  constructor() {
+    this.list = [];
+  }
+  /** Run fn(eased, raw) every frame for `dur` seconds. Resolves when done. */
+  add(dur, fn, easing) {
+    return new Promise((resolve) => {
+      this.list.push({ t: 0, dur: Math.max(0.0001, dur), fn, easing, resolve });
+    });
+  }
+  wait(dur) {
+    return this.add(dur, null);
+  }
+  update(dt) {
+    const list = this.list;
+    for (let i = 0; i < list.length; i++) {
+      const tw = list[i];
+      tw.t += dt;
+      const p = Math.min(1, tw.t / tw.dur);
+      if (tw.fn) tw.fn(tw.easing ? tw.easing(p) : p, p);
+      if (p >= 1) {
+        list.splice(i--, 1);
+        tw.resolve();
+      }
+    }
+  }
+  /** Jump every running tween to its end. */
+  flush() {
+    const list = this.list.splice(0);
+    for (const tw of list) {
+      if (tw.fn) tw.fn(1, 1);
+      tw.resolve();
+    }
+  }
+}
+
+export class Renderer {
+  constructor(canvas) {
+    this.canvas = canvas;
+    this.ctx = canvas.getContext('2d');
+    this.fx = new Fx();
+    this.backdrop = new Backdrop();
+    this.tweens = new Tweens();
+    this.theme = getTheme('space');
+    this.quality = 'high';
+    this.speed = 1;
+    this.scene = 'menu';
+    this.time = 0;
+    this.w = 0;
+    this.h = 0;
+    this.dpr = 1;
+    this.board = { x: 0, y: 0, size: 0 };
+    this.stage = null;
+    this.boardLayer = document.createElement('canvas');
+    this.boardKey = '';
+    this.boardPad = 0;
+    this.rot = 0;
+    this.active = [true, true, true, true];
+    this.tokens = [];
+    this.movable = null;
+    this.activeSeat = -1;
+    this.bubbles = [];
+    this.cameo = null;
+    this.shakeAmt = 0;
+    this.party = null;
+    this.cast = [];
+    this.portraits = [];
+    this.frameNo = 0;
+    this.paused = false;
+    this.slots = { board: null, stage: null };
+    this.buildCast();
+    this.last = performance.now();
+    const loop = (now) => {
+      this.frame(now);
+      requestAnimationFrame(loop);
+    };
+    requestAnimationFrame(loop);
+  }
+
+  // ------------------------------------------------------------ setup ---
+
+  setTheme(id) {
+    this.theme = getTheme(id);
+    this.fx.additive = this.theme.fx.additive;
+    this.boardKey = '';
+    this.buildCast();
+    this.resize();
+  }
+
+  setQuality(q) {
+    this.quality = q;
+    this.fx.quality = q;
+    this.resize();
+  }
+
+  /** DOM elements whose boxes say where the board and menu stage go. */
+  setSlots(boardEl, stageEl) {
+    this.slots = { board: boardEl, stage: stageEl };
+    this.resize();
+  }
+
+  resize() {
+    const w = this.canvas.clientWidth || window.innerWidth;
+    const h = this.canvas.clientHeight || window.innerHeight;
+    const dpr = Math.min(window.devicePixelRatio || 1, this.quality === 'high' ? 2.5 : 1.5);
+    if (w !== this.w || h !== this.h || dpr !== this.dpr) {
+      this.w = w;
+      this.h = h;
+      this.dpr = dpr;
+      this.canvas.width = Math.round(w * dpr);
+      this.canvas.height = Math.round(h * dpr);
+    }
+    this.backdrop.setup(this.theme, w, h, dpr);
+    const origin = this.canvas.getBoundingClientRect();
+    const box = (el) => {
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      return r.width > 4 && r.height > 4 ? { x: r.left - origin.left, y: r.top - origin.top, w: r.width, h: r.height } : null;
+    };
+    const b = box(this.slots.board);
+    if (b) {
+      const size = Math.floor(Math.min(b.w, b.h));
+      this.board = { x: b.x + (b.w - size) / 2, y: b.y + (b.h - size) / 2, size };
+    }
+    this.stage = box(this.slots.stage);
+    for (const p of this.portraits) this.sizePortrait(p);
+  }
+
+  cornerOf(seat) {
+    return (seat + this.rot) % 4;
+  }
+
+  get cell() {
+    return boardMetrics(this.board.size).cell;
+  }
+
+  /** Grid units to canvas pixels. */
+  toPx(gx, gy) {
+    const { margin, cell } = boardMetrics(this.board.size);
+    return [this.board.x + margin + gx * cell, this.board.y + margin + gy * cell];
+  }
+
+  ensureBoardLayer() {
+    const size = this.board.size;
+    if (size < 20) return false;
+    const key = `${this.theme.id}:${size}:${this.rot}:${this.active.join('')}:${this.dpr}`;
+    if (key === this.boardKey) return true;
+    this.boardKey = key;
+    const pad = Math.round(size * 0.06);
+    this.boardPad = pad;
+    const L = this.boardLayer;
+    L.width = Math.round((size + pad * 2) * this.dpr);
+    L.height = L.width;
+    const g = L.getContext('2d');
+    g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    g.clearRect(0, 0, size + pad * 2, size + pad * 2);
+    // soft drop shadow, baked in
+    g.save();
+    g.shadowColor = 'rgba(0,0,0,0.5)';
+    g.shadowBlur = pad * 0.8;
+    g.shadowOffsetY = pad * 0.3;
+    roundRectPath(g, pad, pad, size, size, size * 0.055);
+    g.fillStyle = '#000';
+    g.fill();
+    g.restore();
+    g.translate(pad, pad);
+    drawBoard(g, size, this.theme, this.rot, this.active);
+    return true;
+  }
+
+  // ----------------------------------------------------------- tokens ---
+
+  startGame(active, rot = 0) {
+    this.active = active.slice();
+    this.rot = rot;
+    this.boardKey = '';
+    this.tokens = [];
+    this.bubbles = [];
+    this.cameo = null;
+    this.party = null;
+    this.movable = null;
+    this.activeSeat = -1;
+    this.fx.clear();
+    this.tweens.flush();
+    for (let seat = 0; seat < 4; seat++) {
+      if (!active[seat]) continue;
+      for (let k = 0; k < 4; k++) {
+        const [x, y] = pointOf(this.cornerOf(seat), YARD_POS, k);
+        this.tokens.push({
+          seat, k, x, y, tx: x, ty: y, scale: YARD_SCALE, ts: YARD_SCALE,
+          lift: 0, sqx: 1, sqy: 1, rot: 0, flap: 0, busy: false,
+          mood: 'idle', moodT: 0, anim: newAnim(), pos: YARD_POS,
+        });
+      }
+    }
+  }
+
+  tok(seat, k) {
+    return this.tokens.find((t) => t.seat === seat && t.k === k);
+  }
+
+  /** Set every token's resting place from the game state. */
+  layout(state, snap = false) {
+    const groups = new Map();
+    for (const tk of this.tokens) {
+      const pos = state.tokens[tk.seat][tk.k];
+      tk.pos = pos;
+      const [gx, gy] = pointOf(this.cornerOf(tk.seat), pos, tk.k);
+      tk.gx = gx;
+      tk.gy = gy;
+      tk.gs = pos === YARD_POS ? YARD_SCALE : pos === HOME_POS ? HOME_SCALE : 1;
+      let key = null;
+      if (pos >= 0 && pos <= LAST_TRACK_POS) key = 't' + absIndex(tk.seat, pos);
+      else if (pos > LAST_TRACK_POS && pos < HOME_POS) key = 'h' + tk.seat + ':' + pos;
+      if (key) {
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push(tk);
+      }
+    }
+    for (const g of groups.values()) {
+      const n = g.length;
+      if (n < 2) continue;
+      const preset = STACKS[n];
+      g.forEach((tk, i) => {
+        if (preset) {
+          tk.gx += preset.at[i][0];
+          tk.gy += preset.at[i][1];
+          tk.gs = preset.s;
+        } else {
+          const ang = (i / n) * TAU;
+          tk.gx += Math.cos(ang) * 0.26;
+          tk.gy += Math.sin(ang) * 0.2;
+          tk.gs = 0.56;
+        }
+      });
+    }
+    for (const tk of this.tokens) {
+      if (tk.busy) continue;
+      tk.tx = tk.gx;
+      tk.ty = tk.gy;
+      tk.ts = tk.gs;
+      if (snap) {
+        tk.x = tk.tx;
+        tk.y = tk.ty;
+        tk.scale = tk.ts;
+      }
+    }
+  }
+
+  setMood(seat, mood, seconds = 1.5, k = -1) {
+    for (const tk of this.tokens) {
+      if (tk.seat === seat && (k < 0 || tk.k === k)) {
+        tk.mood = mood;
+        tk.moodT = seconds;
+      }
+    }
+    for (const p of this.portraits) {
+      if (p.seat === seat && p.group === 'game') {
+        p.mood = mood;
+        p.moodT = seconds;
+      }
+    }
+  }
+
+  /** Highlight the tokens the current player may move. */
+  setMovable(seat, ks, state) {
+    if (!ks || !ks.length) {
+      this.movable = null;
+      return;
+    }
+    const dests = ks.map((k) => {
+      const pos = state.tokens[seat][k];
+      const to = pos === YARD_POS ? 0 : pos + state.dice;
+      return pointOf(this.cornerOf(seat), to, k);
+    });
+    this.movable = { seat, ks: ks.slice(), dests };
+  }
+
+  /** Which movable token is under this canvas point? Returns k or -1. */
+  pick(px, py) {
+    if (!this.movable) return -1;
+    const cell = this.cell;
+    let best = -1;
+    let bestD = Infinity;
+    for (const k of this.movable.ks) {
+      const tk = this.tok(this.movable.seat, k);
+      const [x, y] = this.toPx(tk.x, tk.y);
+      const u = cell * TOKEN_UNIT * tk.scale;
+      const d = Math.hypot(px - x, py - (y - u * 0.25));
+      if (d < Math.max(26, u * 0.85) && d < bestD) {
+        bestD = d;
+        best = k;
+      }
+    }
+    return best;
+  }
+
+  // ------------------------------------------------------- animations ---
+
+  wait(seconds) {
+    return this.tweens.wait(seconds);
+  }
+
+  shake(amount) {
+    if (this.quality === 'high') this.shakeAmt = Math.max(this.shakeAmt, amount);
+  }
+
+  squash(tk, amount) {
+    this.tweens.add(0.2, (e) => {
+      tk.sqy = 1 - amount * (1 - e);
+      tk.sqx = 1 + amount * (1 - e);
+    }, ease.outBack);
+  }
+
+  dust(tk, count = 5) {
+    const [x, y] = this.toPx(tk.x, tk.y);
+    const cell = this.cell;
+    this.fx.burst(x, y + cell * 0.36, {
+      count, colors: [rgba('#ffffff', 0.7), rgba(this.theme.teams[tk.seat].shades.pale, 0.8)],
+      speed: [20, 70], life: [0.25, 0.5], size: [2, 4.5], gravity: -30, spread: Math.PI, angle: -Math.PI / 2, shape: 'smoke', grow: 6,
+    });
+  }
+
+  async playExit(seat, k, onLand) {
+    const tk = this.tok(seat, k);
+    tk.busy = true;
+    tk.flap = 1;
+    const [x1, y1] = pointOf(this.cornerOf(seat), 0, k);
+    const { x: x0, y: y0, scale: s0 } = tk;
+    await this.tweens.add(0.36, (e, p) => {
+      tk.x = lerp(x0, x1, e);
+      tk.y = lerp(y0, y1, e);
+      tk.scale = lerp(s0, 1, e);
+      tk.lift = Math.sin(p * Math.PI) * 1.4;
+      tk.sqy = 1 + Math.sin(p * Math.PI) * 0.14;
+      tk.sqx = 2 - tk.sqy;
+    }, ease.inOut);
+    tk.lift = 0;
+    this.squash(tk, 0.26);
+    this.dust(tk, 8);
+    const [px, py] = this.toPx(tk.x, tk.y);
+    this.fx.ring(px, py, { color: this.theme.teams[seat].shades.light, r1: this.cell * 1.3, life: 0.4, width: 3 });
+    if (onLand) onLand();
+    tk.busy = false;
+  }
+
+  async playWalk(seat, k, from, to, onStep) {
+    const tk = this.tok(seat, k);
+    const corner = this.cornerOf(seat);
+    tk.busy = true;
+    for (let p = from + 1; p <= to; p++) {
+      const [x1, y1] = pointOf(corner, p, k);
+      const { x: x0, y: y0, scale: s0 } = tk;
+      const s1 = p === HOME_POS ? HOME_SCALE : 1;
+      const last = p === to;
+      tk.flap = 1;
+      await this.tweens.add(0.15, (e, q) => {
+        tk.x = lerp(x0, x1, e);
+        tk.y = lerp(y0, y1, e);
+        tk.scale = lerp(s0, s1, e);
+        tk.lift = Math.sin(q * Math.PI) * 0.55;
+        tk.sqy = 1 + Math.sin(q * Math.PI) * 0.1;
+        tk.sqx = 2 - tk.sqy;
+      });
+      tk.lift = 0;
+      this.squash(tk, last ? 0.26 : 0.13);
+      if (last) this.dust(tk, 6);
+      if (onStep) onStep(p - from, last);
+    }
+    tk.busy = false;
+  }
+
+  async flyToYard(seat, k) {
+    const tk = this.tok(seat, k);
+    tk.busy = true;
+    tk.mood = 'dizzy';
+    tk.moodT = 99;
+    const [x1, y1] = pointOf(this.cornerOf(seat), YARD_POS, k);
+    const { x: x0, y: y0, scale: s0 } = tk;
+    await this.tweens.add(0.66, (e, p) => {
+      tk.x = lerp(x0, x1, e);
+      tk.y = lerp(y0, y1, e);
+      tk.scale = lerp(s0, YARD_SCALE, e);
+      tk.lift = Math.sin(p * Math.PI) * 2.6;
+      tk.rot = p * TAU * 2;
+    }, ease.inOut);
+    tk.rot = 0;
+    tk.lift = 0;
+    tk.mood = 'sad';
+    tk.moodT = 2;
+    this.squash(tk, 0.3);
+    this.dust(tk, 8);
+    tk.busy = false;
+  }
+
+  async playCapture(e, onHit) {
+    const atk = this.tok(e.seat, e.k);
+    const [px, py] = this.toPx(atk.x, atk.y);
+    const cell = this.cell;
+    const fxT = this.theme.fx;
+    if (onHit) onHit();
+    this.shake(9);
+    this.fx.ring(px, py, { color: '#ffffff', r1: cell * 2.4, life: 0.45, width: 5 });
+    this.fx.ring(px, py, { color: this.theme.teams[e.seat].shades.light, r1: cell * 1.6, life: 0.6, width: 3 });
+    this.fx.burst(px, py, { count: 26, colors: fxT.sparks, speed: [90, 340], life: [0.4, 0.9], size: [3, 7], gravity: 120 });
+    this.fx.burst(px, py, { count: 12, colors: fxT.sparks, speed: [60, 240], life: [0.5, 1], size: [4, 8], shape: 'star', gravity: 200 });
+    if (this.quality !== 'high') this.fx.word(px, py - cell * 1.1, fxT.capture, { font: this.theme.font, size: Math.max(26, cell * 1.5), color: this.theme.ui.accent });
+    this.setMood(e.seat, 'cheer', 1.8);
+    for (const v of e.victims) this.setMood(v.seat, 'sad', 2.2);
+    const jobs = e.victims.map((v) => this.flyToYard(v.seat, v.k));
+    jobs.push(this.playCameo(e.seat, fxT.capture));
+    await Promise.all(jobs);
+  }
+
+  async playHome(seat, k) {
+    const tk = this.tok(seat, k);
+    const [px, py] = this.toPx(tk.x, tk.y);
+    const cell = this.cell;
+    const shades = this.theme.teams[seat].shades;
+    const fxT = this.theme.fx;
+    this.fx.ring(px, py, { color: shades.light, r1: cell * 2.6, life: 0.6, width: 5 });
+    this.fx.burst(px, py, { count: 30, colors: [shades.light, shades.pale, '#ffffff', ...fxT.sparks], speed: [80, 300], life: [0.6, 1.2], size: [3, 7], gravity: 180, angle: -Math.PI / 2, spread: Math.PI * 1.3 });
+    this.fx.burst(px, py, { count: 14, colors: fxT.sparks, speed: [60, 260], life: [0.7, 1.3], size: [4, 8], shape: this.theme.id === 'pirate' ? 'coin' : 'star', gravity: 260, angle: -Math.PI / 2, spread: Math.PI });
+    if (this.quality !== 'high') this.fx.word(px, py - cell * 1.2, fxT.home, { font: this.theme.font, size: Math.max(22, cell * 1.2), color: '#ffffff' });
+    this.setMood(seat, 'cheer', 2);
+    tk.busy = true;
+    const hop = this.tweens.add(0.5, (e, p) => {
+      tk.lift = Math.abs(Math.sin(p * Math.PI * 2)) * 0.7;
+    });
+    await Promise.all([hop, this.playCameo(seat, fxT.home)]);
+    tk.lift = 0;
+    tk.busy = false;
+  }
+
+  /** A slanted ribbon with a big character and a word, across the board. */
+  async playCameo(seat, text) {
+    if (this.quality !== 'high') return;
+    const cameo = { seat, text, k: 0, anim: newAnim() };
+    cameo.anim.mood = 'cheer';
+    this.cameo = cameo;
+    await this.tweens.add(1.05, (e, p) => {
+      cameo.k = p;
+    });
+    if (this.cameo === cameo) this.cameo = null;
+  }
+
+  startParty(seat, seconds = 6) {
+    this.party = { until: this.time + seconds, next: 0, seat };
+    this.setMood(seat, 'cheer', seconds);
+  }
+
+  stopParty() {
+    this.party = null;
+  }
+
+  /** A speech bubble over a token. */
+  say(seat, k, text) {
+    const tk = this.tok(seat, k);
+    if (!tk) return;
+    this.bubbles = this.bubbles.filter((b) => b.tk !== tk).slice(-2);
+    this.bubbles.push({ tk, text, life: 0, max: 1.9 });
+  }
+
+  /** Sparkles at a point given in canvas pixels (used for the dice). */
+  sparkle(x, y, colors, count = 14) {
+    this.fx.burst(x, y, { count, colors, speed: [50, 200], life: [0.4, 0.9], size: [3, 6], shape: 'star', gravity: 120 });
+    this.fx.burst(x, y, { count: Math.round(count * 0.7), colors, speed: [30, 150], life: [0.4, 0.8], size: [3, 6], gravity: 60 });
+  }
+
+  // ------------------------------------------------------- menu stage ---
+
+  buildCast() {
+    this.cast = this.theme.teams.map((tm, i) => ({
+      i, team: tm, anim: newAnim(), lift: 0, sqy: 1, mood: 'idle', moodT: 0, next: 1.5 + i * 0.9 + Math.random(), bubble: null,
+    }));
+  }
+
+  castHop(c, quip = false) {
+    c.mood = 'cheer';
+    c.moodT = 1.1;
+    c.hopT = 0;
+    if (quip) {
+      const lines = c.team.lines.out.concat(c.team.lines.six);
+      c.bubble = { text: lines[Math.floor(Math.random() * lines.length)], life: 0, max: 1.8 };
+    }
+  }
+
+  /** Tap on the menu stage. Returns the seat index that was hit, or -1. */
+  tapStage(px, py) {
+    if (!this.stage || this.scene !== 'menu') return -1;
+    const s = this.stage;
+    if (px < s.x || px > s.x + s.w || py < s.y || py > s.y + s.h) return -1;
+    const i = clamp(Math.floor(((px - s.x) / s.w) * 4), 0, 3);
+    this.castHop(this.cast[i], true);
+    return i;
+  }
+
+  drawStage(ctx, dt) {
+    const s = this.stage;
+    if (!s) return;
+    const u = Math.min((s.w / 4) * 1.04, s.h * 0.56);
+    const baseY = Math.min(s.y + s.h / 2 + u * 0.62, s.y + s.h * 0.9);
+    for (const c of this.cast) {
+      c.next -= dt;
+      if (c.next <= 0) {
+        c.next = 3.5 + Math.random() * 5;
+        this.castHop(c, Math.random() < 0.35);
+      }
+      if (c.hopT !== undefined) {
+        c.hopT += dt;
+        const p = c.hopT / 0.5;
+        c.lift = p < 1 ? Math.sin(p * Math.PI) * 0.42 : 0;
+        c.sqy = p < 1 ? 1 + Math.sin(p * Math.PI) * 0.12 : 1;
+        if (p >= 1) c.hopT = undefined;
+      }
+      if (c.moodT > 0) {
+        c.moodT -= dt;
+        if (c.moodT <= 0) c.mood = 'idle';
+      }
+      tickAnim(c.anim, this.time, dt);
+      c.anim.mood = c.mood;
+      c.anim.flap = c.lift > 0 ? 1 : 0;
+      const x = s.x + (s.w * (c.i + 0.5)) / 4;
+      const sh = c.team.shades;
+      // shadow and pedestal
+      ctx.fillStyle = 'rgba(0,0,0,0.32)';
+      ctx.beginPath();
+      ctx.ellipse(x, baseY + u * 0.1, u * 0.5 * (1 - c.lift * 0.4), u * 0.14 * (1 - c.lift * 0.4), 0, 0, TAU);
+      ctx.fill();
+      this.pedestal(ctx, x, baseY, u * 1.16, sh);
+      ctx.save();
+      ctx.translate(x, baseY - u * 0.06 - c.lift * u);
+      ctx.scale(2 - c.sqy, c.sqy);
+      drawCharacter(ctx, c.team.char, 0, 0, u, c.anim, sh);
+      ctx.restore();
+      if (c.bubble) {
+        c.bubble.life += dt;
+        this.drawBubble(ctx, x, baseY - u * 1.5 - c.lift * u, c.bubble);
+        if (c.bubble.life >= c.bubble.max) c.bubble = null;
+      }
+    }
+  }
+
+  // -------------------------------------------------------- portraits ---
+
+  /** Register a small canvas that shows one seat's character face. */
+  addPortrait(canvas, seat, group = '') {
+    const p = { canvas, seat, group, anim: newAnim(), mood: 'idle', moodT: 0 };
+    this.portraits.push(p);
+    this.sizePortrait(p);
+    return p;
+  }
+
+  /** Forget portraits in one group, or all of them. */
+  clearPortraits(group) {
+    this.portraits = group === undefined ? [] : this.portraits.filter((p) => p.group !== group);
+  }
+
+  sizePortrait(p) {
+    const r = p.canvas.getBoundingClientRect();
+    const d = Math.min(window.devicePixelRatio || 1, 2.5);
+    const w = Math.max(8, Math.round(r.width * d));
+    const h = Math.max(8, Math.round(r.height * d));
+    if (p.canvas.width !== w || p.canvas.height !== h) {
+      p.canvas.width = w;
+      p.canvas.height = h;
+    }
+  }
+
+  drawPortraits(dt) {
+    for (const p of this.portraits) {
+      if (p.moodT > 0) {
+        p.moodT -= dt;
+        if (p.moodT <= 0) p.mood = 'idle';
+      }
+      tickAnim(p.anim, this.time, dt);
+      p.anim.mood = p.mood;
+      const g = p.canvas.getContext('2d');
+      const W = p.canvas.width;
+      const H = p.canvas.height;
+      g.clearRect(0, 0, W, H);
+      const team = this.theme.teams[p.seat];
+      drawPortrait(g, team.char, W, H, p.anim, team.shades);
+    }
+  }
+
+  // ---------------------------------------------------------- drawing ---
+
+  pedestal(ctx, x, y, u, sh) {
+    const rx = u * 0.4;
+    const ry = u * 0.15;
+    ctx.lineWidth = Math.max(1, u * 0.04);
+    ctx.strokeStyle = INK;
+    ctx.beginPath();
+    ctx.ellipse(x, y + u * 0.03, rx, ry, 0, 0, TAU);
+    ctx.fillStyle = sh.deep;
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(x, y - u * 0.035, rx, ry, 0, 0, TAU);
+    const g = ctx.createLinearGradient(x - rx, y, x + rx, y);
+    g.addColorStop(0, sh.light);
+    g.addColorStop(1, sh.main);
+    ctx.fillStyle = g;
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(x, y - u * 0.035, rx * 0.68, ry * 0.62, 0, 0, TAU);
+    ctx.lineWidth = Math.max(0.8, u * 0.022);
+    ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+    ctx.stroke();
+  }
+
+  drawBubble(ctx, x, y, b) {
+    const k = b.life / b.max;
+    const pop = k < 0.12 ? ease.outBack(k / 0.12) : k > 0.85 ? (1 - k) / 0.15 : 1;
+    if (pop <= 0.01) return;
+    ctx.save();
+    ctx.font = `700 13px ${UI_FONT_STACK}`;
+    const tw = ctx.measureText(b.text).width;
+    const w = tw + 18;
+    const h = 24;
+    const bx = clamp(x, w / 2 + 6, this.w - w / 2 - 6);
+    ctx.translate(bx, y);
+    ctx.scale(pop, pop);
+    ctx.beginPath();
+    ctx.moveTo(clamp(x - bx, -w / 2 + 10, w / 2 - 10) - 5, -1);
+    ctx.lineTo(x - bx, 8);
+    ctx.lineTo(clamp(x - bx, -w / 2 + 10, w / 2 - 10) + 5, -1);
+    ctx.closePath();
+    ctx.fillStyle = '#ffffff';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    roundRectPath(ctx, -w / 2, -h, w, h, 10);
+    ctx.stroke();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(clamp(x - bx, -w / 2 + 10, w / 2 - 10) - 4, -2);
+    ctx.lineTo(x - bx, 6.5);
+    ctx.lineTo(clamp(x - bx, -w / 2 + 10, w / 2 - 10) + 4, -2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = INK;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(b.text, 0, -h / 2 + 1);
+    ctx.restore();
+  }
+
+  drawToken(ctx, tk, dt) {
+    const cell = this.cell;
+    const [x, y] = this.toPx(tk.x, tk.y);
+    const u = cell * TOKEN_UNIT * tk.scale;
+    const team = this.theme.teams[tk.seat];
+    const sh = team.shades;
+    const movable = this.movable && this.movable.seat === tk.seat && this.movable.ks.includes(tk.k);
+    let lift = tk.lift;
+    let grow = 1;
+    if (movable && !tk.busy) {
+      lift += Math.abs(Math.sin(this.time * 5 + tk.k)) * 0.16;
+      grow = 1.12;
+    }
+    const feetY = y + cell * 0.36 * tk.scale;
+    const py = feetY - lift * cell;
+
+    // shadow on the board
+    const sk = clamp(1 - lift * 0.22, 0.4, 1);
+    ctx.fillStyle = 'rgba(0,0,0,0.28)';
+    ctx.beginPath();
+    ctx.ellipse(x, feetY + u * 0.05, u * 0.42 * sk, u * 0.15 * sk, 0, 0, TAU);
+    ctx.fill();
+
+    if (movable && !tk.busy) {
+      const pulse = 0.5 + Math.sin(this.time * 6) * 0.5;
+      ctx.save();
+      ctx.translate(x, feetY);
+      ctx.scale(1, 0.42);
+      ctx.rotate(this.time * 2);
+      ctx.setLineDash([u * 0.22, u * 0.14]);
+      ctx.lineWidth = Math.max(2, u * 0.09);
+      ctx.strokeStyle = '#ffffff';
+      ctx.shadowColor = sh.main;
+      ctx.shadowBlur = this.quality === 'high' ? 8 + pulse * 8 : 0;
+      ctx.beginPath();
+      ctx.arc(0, 0, u * (0.62 + pulse * 0.06), 0, TAU);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    this.pedestal(ctx, x, py, u * grow, sh);
+
+    const a = tk.anim;
+    tickAnim(a, this.time, dt);
+    a.mood = tk.mood;
+    a.flap = tk.flap;
+    ctx.save();
+    ctx.translate(x, py - u * 0.05);
+    ctx.rotate(tk.rot);
+    ctx.scale(tk.sqx * grow, tk.sqy * grow);
+    drawCharacter(ctx, team.char, 0, 0, u, a, sh);
+    ctx.restore();
+  }
+
+  drawCameo(ctx) {
+    const c = this.cameo;
+    if (!c) return;
+    const b = this.board;
+    const team = this.theme.teams[c.seat];
+    const sh = team.shades;
+    const k = c.k;
+    const slide = k < 0.22 ? ease.outBack(k / 0.22) - 1 : k > 0.8 ? ease.inOut((k - 0.8) / 0.2) : 0;
+    const hgt = b.size * 0.25;
+    const cy = b.y + b.size / 2;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, b.y - 40, this.w, b.size + 80);
+    ctx.clip();
+    ctx.translate(b.x + b.size / 2 + slide * this.w * 1.2, cy);
+    ctx.rotate(-0.07);
+    const W = Math.max(this.w, b.size) * 1.3;
+    const g = ctx.createLinearGradient(-W / 2, 0, W / 2, 0);
+    g.addColorStop(0, sh.dark);
+    g.addColorStop(0.5, sh.main);
+    g.addColorStop(1, sh.dark);
+    ctx.fillStyle = 'rgba(0,0,0,0.3)';
+    ctx.fillRect(-W / 2, -hgt / 2 + 6, W, hgt);
+    ctx.fillStyle = g;
+    ctx.fillRect(-W / 2, -hgt / 2, W, hgt);
+    // speed lines
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(-W / 2, -hgt / 2, W, hgt);
+    ctx.clip();
+    ctx.strokeStyle = rgba('#ffffff', 0.22);
+    ctx.lineWidth = 3;
+    for (let i = 0; i < 12; i++) {
+      const y = -hgt / 2 + ((i * 37) % 100) / 100 * hgt;
+      const off = ((this.time * 900 + i * 173) % (W * 1.2)) - W * 0.6;
+      ctx.beginPath();
+      ctx.moveTo(off, y);
+      ctx.lineTo(off + 70 + (i % 3) * 40, y);
+      ctx.stroke();
+    }
+    ctx.restore();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = INK;
+    ctx.beginPath();
+    ctx.moveTo(-W / 2, -hgt / 2);
+    ctx.lineTo(W / 2, -hgt / 2);
+    ctx.moveTo(-W / 2, hgt / 2);
+    ctx.lineTo(W / 2, hgt / 2);
+    ctx.stroke();
+    // character
+    c.anim.t = this.time;
+    c.anim.flap = 1;
+    const u = hgt * 0.86;
+    drawCharacter(ctx, team.char, -b.size * 0.27, hgt * 0.56, u, c.anim, sh);
+    // word
+    const size = Math.min(hgt * 0.46, (b.size * 0.52) / Math.max(3, c.text.length) * 1.7);
+    ctx.font = `${size}px ${this.theme.font}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = Math.max(5, size * 0.2);
+    ctx.strokeStyle = INK;
+    ctx.strokeText(c.text, b.size * 0.14, 2);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(c.text, b.size * 0.14, 2);
+    ctx.restore();
+  }
+
+  drawGame(ctx, dtReal) {
+    if (!this.ensureBoardLayer()) return;
+    const b = this.board;
+    const { margin, cell } = boardMetrics(b.size);
+    const pad = this.boardPad;
+    ctx.drawImage(this.boardLayer, b.x - pad, b.y - pad, b.size + pad * 2, b.size + pad * 2);
+
+    const t = this.time;
+    // glints on the star cells
+    if (this.quality === 'high') {
+      ctx.fillStyle = '#ffffff';
+      STAR_CELLS.forEach((idx, i) => {
+        const a = Math.max(0, Math.sin(t * 1.8 + i * 1.7));
+        if (a < 0.05) return;
+        const [gx, gy] = TRACK[idx];
+        const [px, py] = this.toPx(gx + 0.72, gy + 0.28);
+        const r = cell * 0.2 * a;
+        ctx.globalAlpha = a;
+        ctx.beginPath();
+        ctx.moveTo(px, py - r);
+        ctx.quadraticCurveTo(px, py, px + r, py);
+        ctx.quadraticCurveTo(px, py, px, py + r);
+        ctx.quadraticCurveTo(px, py, px - r, py);
+        ctx.quadraticCurveTo(px, py, px, py - r);
+        ctx.fill();
+      });
+      ctx.globalAlpha = 1;
+    }
+
+    // pulse around the active player's yard
+    if (this.activeSeat >= 0 && this.active[this.activeSeat]) {
+      const [ox, oy] = YARD_ORIGIN[this.cornerOf(this.activeSeat)];
+      const [px, py] = this.toPx(ox, oy);
+      const pulse = 0.5 + Math.sin(t * 4) * 0.5;
+      const inset = cell * 0.16;
+      roundRectPath(ctx, px + inset, py + inset, cell * 6 - inset * 2, cell * 6 - inset * 2, cell * 0.75);
+      ctx.lineWidth = cell * (0.1 + pulse * 0.08);
+      ctx.strokeStyle = rgba('#ffffff', 0.5 + pulse * 0.45);
+      ctx.stroke();
+    }
+
+    // where each movable token would land
+    if (this.movable) {
+      const sh = this.theme.teams[this.movable.seat].shades;
+      const pulse = 0.5 + Math.sin(t * 6) * 0.5;
+      for (const [gx, gy] of this.movable.dests) {
+        const [px, py] = this.toPx(gx, gy);
+        ctx.beginPath();
+        ctx.arc(px, py, cell * (0.24 + pulse * 0.1), 0, TAU);
+        ctx.fillStyle = rgba(sh.main, 0.55);
+        ctx.fill();
+        ctx.lineWidth = Math.max(1.5, cell * 0.07);
+        ctx.strokeStyle = '#ffffff';
+        ctx.stroke();
+      }
+    }
+
+    // tokens, back to front
+    const f = 1 - Math.exp(-dtReal * 14 * Math.max(1, this.speed));
+    for (const tk of this.tokens) {
+      if (!tk.busy) {
+        tk.x += (tk.tx - tk.x) * f;
+        tk.y += (tk.ty - tk.y) * f;
+        tk.scale += (tk.ts - tk.scale) * f;
+      }
+      if (tk.moodT > 0 && tk.moodT < 90) {
+        tk.moodT -= dtReal;
+        if (tk.moodT <= 0) tk.mood = tk.pos === HOME_POS ? 'happy' : 'idle';
+      }
+      tk.flap = Math.max(0, tk.flap - dtReal * 3);
+    }
+    const order = this.tokens.slice().sort((p, q) => (p.busy - q.busy) || (p.y - q.y) || (p.x - q.x));
+    for (const tk of order) this.drawToken(ctx, tk, dtReal);
+
+    for (let i = this.bubbles.length - 1; i >= 0; i--) {
+      const bb = this.bubbles[i];
+      bb.life += dtReal;
+      if (bb.life >= bb.max) {
+        this.bubbles.splice(i, 1);
+        continue;
+      }
+      const [x, y] = this.toPx(bb.tk.x, bb.tk.y);
+      const u = cell * TOKEN_UNIT * bb.tk.scale;
+      this.drawBubble(ctx, x, y - u * 1.2 - bb.tk.lift * cell, bb);
+    }
+    void margin;
+  }
+
+  frame(now) {
+    const dtReal = clamp((now - this.last) / 1000, 0, 0.05);
+    this.last = now;
+    this.time += dtReal;
+    this.frameNo++;
+    if (!this.paused) this.tweens.update(dtReal * this.speed);
+    this.fx.update(dtReal);
+
+    const ctx = this.ctx;
+    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    this.backdrop.draw(ctx, this.time, dtReal, this.quality);
+
+    ctx.save();
+    if (this.shakeAmt > 0.2) {
+      ctx.translate(rand(-1, 1) * this.shakeAmt, rand(-1, 1) * this.shakeAmt);
+      this.shakeAmt *= Math.pow(0.002, dtReal);
+    } else {
+      this.shakeAmt = 0;
+    }
+    if (this.scene === 'game') this.drawGame(ctx, dtReal);
+    else this.drawStage(ctx, dtReal);
+    ctx.restore();
+
+    if (this.party) {
+      if (this.time > this.party.until) {
+        this.party = null;
+      } else if (this.time > this.party.next) {
+        this.party.next = this.time + 0.7;
+        const sh = this.theme.teams[this.party.seat].shades;
+        this.fx.confetti(this.w, [sh.main, sh.light, '#ffffff', ...this.theme.fx.sparks], 44);
+      }
+    }
+    this.fx.draw(ctx);
+    if (this.scene === 'game') this.drawCameo(ctx);
+    if (this.frameNo % 2 === 0) this.drawPortraits(dtReal * 2);
+  }
+}

@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0a2a">
+<title>Ludo Realms</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='3' y='3' width='26' height='26' rx='7' fill='%23f4f7ff' stroke='%231d1233' stroke-width='2'/%3E%3Cg fill='%231d1233'%3E%3Ccircle cx='10' cy='10' r='2.6'/%3E%3Ccircle cx='22' cy='10' r='2.6'/%3E%3Ccircle cx='16' cy='16' r='2.6'/%3E%3Ccircle cx='10' cy='22' r='2.6'/%3E%3Ccircle cx='22' cy='22' r='2.6'/%3E%3C/g%3E%3C/svg%3E">
+<style>
+/*__FONTS__*/
+/*__CSS__*/
+</style>
+</head>
+<body>
+<canvas id="scene" aria-hidden="true"></canvas>
+
+<main id="app" data-screen="home">
+
+  <section class="screen" id="home" aria-label="Home">
+    <header class="home-head">
+      <div>
+        <h1 class="wordmark"><span>Ludo</span><span>Realms</span></h1>
+        <p class="realm-line" id="realm-line"></p>
+      </div>
+      <button class="icon-btn" id="btn-settings-home" type="button" aria-label="Settings">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.2a3.8 3.8 0 1 0 0 7.6 3.8 3.8 0 0 0 0-7.6Zm9 5.3v-3l-2.3-.6a7 7 0 0 0-.7-1.6l1.2-2-2.1-2.2-2.1 1.2a7 7 0 0 0-1.6-.7L12.8 2h-3l-.6 2.4a7 7 0 0 0-1.6.6l-2-1.2-2.2 2.1 1.2 2.1a7 7 0 0 0-.7 1.6L1.5 10.2v3l2.4.6c.2.6.4 1.1.7 1.6l-1.2 2 2.1 2.2 2.1-1.2c.5.3 1 .5 1.6.7l.6 2.4h3l.6-2.4a7 7 0 0 0 1.6-.6l2 1.2 2.2-2.1-1.2-2.1c.3-.5.5-1 .7-1.6l2.3-.4Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+      </button>
+    </header>
+
+    <div class="stage" id="stage">
+      <p class="stage-hint">Tap a character to say hello</p>
+    </div>
+
+    <nav class="home-actions" aria-label="Start">
+      <button class="btn primary big" id="btn-play" type="button">Play</button>
+      <button class="btn" id="btn-resume" type="button" hidden>Continue last game</button>
+      <div class="pair">
+        <button class="btn" id="btn-link" type="button">Bluetooth duel</button>
+        <button class="btn" id="btn-rules" type="button">How to play</button>
+      </div>
+    </nav>
+
+    <div class="realms" id="realm-strip" role="group" aria-label="Choose a realm"></div>
+  </section>
+
+  <section class="screen" id="setup" aria-label="New game">
+    <header class="bar">
+      <button class="icon-btn" id="btn-setup-back" type="button" aria-label="Back">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4 7 12l8 8" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <h2>New game</h2>
+    </header>
+    <div class="setup-body">
+      <fieldset class="field">
+        <legend>How many players?</legend>
+        <div class="seg" id="seg-players" role="group" aria-label="Number of players"></div>
+      </fieldset>
+      <fieldset class="field">
+        <legend>How many are computer players?</legend>
+        <div class="seg" id="seg-cpus" role="group" aria-label="Number of computer players"></div>
+        <p class="hint" id="cpu-hint"></p>
+      </fieldset>
+      <ul class="seats" id="seat-list" aria-label="Seats"></ul>
+      <fieldset class="field" id="field-level">
+        <legend>Computer skill</legend>
+        <div class="seg" id="seg-level" role="group" aria-label="Computer skill"></div>
+      </fieldset>
+      <fieldset class="field">
+        <legend>Realm</legend>
+        <div class="realms" id="setup-realms" role="group" aria-label="Choose a realm"></div>
+        <p class="hint" id="realm-blurb"></p>
+      </fieldset>
+    </div>
+    <footer class="setup-foot">
+      <button class="btn primary big" id="btn-start" type="button">Start game</button>
+    </footer>
+  </section>
+
+  <section class="screen" id="game" aria-label="Game">
+    <header class="game-bar">
+      <button class="icon-btn" id="btn-pause" type="button" aria-label="Pause menu">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
+      </button>
+      <p class="status" id="status" aria-live="polite"></p>
+      <button class="icon-btn" id="btn-settings-game" type="button" aria-label="Settings">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.2a3.8 3.8 0 1 0 0 7.6 3.8 3.8 0 0 0 0-7.6Zm9 5.3v-3l-2.3-.6a7 7 0 0 0-.7-1.6l1.2-2-2.1-2.2-2.1 1.2a7 7 0 0 0-1.6-.7L12.8 2h-3l-.6 2.4a7 7 0 0 0-1.6.6l-2-1.2-2.2 2.1 1.2 2.1a7 7 0 0 0-.7 1.6L1.5 10.2v3l2.4.6c.2.6.4 1.1.7 1.6l-1.2 2 2.1 2.2 2.1-1.2c.5.3 1 .5 1.6.7l.6 2.4h3l.6-2.4a7 7 0 0 0 1.6-.6l2 1.2 2.2-2.1-1.2-2.1c.3-.5.5-1 .7-1.6l2.3-.4Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+      </button>
+    </header>
+    <div class="table" id="table">
+      <div class="plate" data-corner="1"></div>
+      <div class="plate right" data-corner="2"></div>
+      <div id="board-slot"></div>
+      <div class="plate" data-corner="0"></div>
+      <div class="plate right" data-corner="3"></div>
+    </div>
+  </section>
+</main>
+
+<div class="sheet" id="sheet-settings" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+  <div class="card">
+    <header class="card-head">
+      <h2 id="settings-title">Settings</h2>
+      <button class="icon-btn small" type="button" data-close aria-label="Close settings">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>
+      </button>
+    </header>
+    <div class="rows">
+      <div class="row">
+        <label for="set-sound" id="lbl-sound">Sound effects</label>
+        <button class="switch" id="set-sound" type="button" role="switch" aria-labelledby="lbl-sound"></button>
+      </div>
+      <div class="row">
+        <label for="set-volume">Volume</label>
+        <input type="range" id="set-volume" min="0" max="100" step="5">
+      </div>
+      <div class="row">
+        <label for="set-music" id="lbl-music">Music</label>
+        <button class="switch" id="set-music" type="button" role="switch" aria-labelledby="lbl-music"></button>
+      </div>
+      <div class="row">
+        <div>
+          <label for="set-haptics" id="lbl-haptics">Vibration</label>
+          <p class="hint" id="haptics-note" hidden>This browser has no vibration support. It works in Chrome on Android and in the Android app.</p>
+        </div>
+        <button class="switch" id="set-haptics" type="button" role="switch" aria-labelledby="lbl-haptics"></button>
+      </div>
+      <div class="row">
+        <span id="lbl-effects">Visual effects</span>
+        <div class="seg small" id="set-effects" role="group" aria-labelledby="lbl-effects"></div>
+      </div>
+      <div class="row">
+        <label for="set-chatter" id="lbl-chatter">Character speech bubbles</label>
+        <button class="switch" id="set-chatter" type="button" role="switch" aria-labelledby="lbl-chatter"></button>
+      </div>
+      <div class="row">
+        <label for="set-auto" id="lbl-auto">Move for me when there is only one choice</label>
+        <button class="switch" id="set-auto" type="button" role="switch" aria-labelledby="lbl-auto"></button>
+      </div>
+      <div class="row">
+        <span id="lbl-speed">Game speed</span>
+        <div class="seg small" id="set-speed" role="group" aria-labelledby="lbl-speed"></div>
+      </div>
+      <div class="row stack">
+        <span id="lbl-realm">Realm</span>
+        <div class="realms" id="set-realms" role="group" aria-labelledby="lbl-realm"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="sheet" id="sheet-rules" role="dialog" aria-modal="true" aria-labelledby="rules-title">
+  <div class="card">
+    <header class="card-head">
+      <h2 id="rules-title">How to play</h2>
+      <button class="icon-btn small" type="button" data-close aria-label="Close rules">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>
+      </button>
+    </header>
+    <ul class="rules">
+      <li>Roll a 6 to bring a token out of your yard.</li>
+      <li>Move one token by the number you roll. Tokens travel clockwise around the track, then up your coloured lane to the centre.</li>
+      <li>Land on a lone rival to send it back to its yard. Tokens on star cells are safe.</li>
+      <li>Two of your tokens on the same cell shield each other.</li>
+      <li>A 6, a capture, or bringing a token home earns another roll. A third 6 in a row ends your turn.</li>
+      <li>You need the exact number to reach home. The first player with all four tokens home wins.</li>
+    </ul>
+    <p class="hint">Keyboard: Space rolls the dice, 1 to 4 pick a token.</p>
+  </div>
+</div>
+
+<div class="sheet" id="sheet-pause" role="dialog" aria-modal="true" aria-labelledby="pause-title">
+  <div class="card narrow">
+    <header class="card-head">
+      <h2 id="pause-title">Paused</h2>
+    </header>
+    <div class="stack-btns">
+      <button class="btn primary" id="btn-resume-game" type="button">Resume</button>
+      <button class="btn" id="btn-pause-settings" type="button">Settings</button>
+      <button class="btn" id="btn-pause-rules" type="button">How to play</button>
+      <button class="btn danger" id="btn-quit" type="button">Quit to home</button>
+    </div>
+  </div>
+</div>
+
+<div class="sheet" id="sheet-result" role="dialog" aria-modal="true" aria-labelledby="result-title">
+  <div class="card narrow">
+    <h2 class="result-title" id="result-title"></h2>
+    <ol class="podium" id="podium"></ol>
+    <div class="stack-btns">
+      <button class="btn primary" id="btn-again" type="button">Play again</button>
+      <button class="btn" id="btn-home" type="button">Home</button>
+    </div>
+  </div>
+</div>
+
+<div class="sheet" id="sheet-link" role="dialog" aria-modal="true" aria-labelledby="link-title">
+  <div class="card">
+    <header class="card-head">
+      <h2 id="link-title">Bluetooth duel</h2>
+      <button class="icon-btn small" type="button" id="btn-link-close" aria-label="Close">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>
+      </button>
+    </header>
+    <div id="link-body"></div>
+  </div>
+</div>
+
+<div class="sheet" id="sheet-lost" role="dialog" aria-modal="true" aria-labelledby="lost-title">
+  <div class="card narrow">
+    <header class="card-head"><h2 id="lost-title">Connection lost</h2></header>
+    <p class="hint" id="lost-text"></p>
+    <div class="stack-btns">
+      <button class="btn primary" id="btn-lost-cpu" type="button">Keep playing against the computer</button>
+      <button class="btn" id="btn-lost-home" type="button">Quit to home</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+/*__JS__*/
+</script>
+</body>
+</html>

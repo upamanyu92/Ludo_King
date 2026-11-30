@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Ludo Realms</string>
+    <string name="title_activity_main">Ludo Realms</string>
+    <string name="package_name">com.upamanyu.ludorealms</string>
+    <string name="custom_url_scheme">com.upamanyu.ludorealms</string>
+</resources>
