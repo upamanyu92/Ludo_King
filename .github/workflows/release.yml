@@ -1,0 +1,46 @@
+name: Release bundle
+
+on:
+  workflow_dispatch:
+
+jobs:
+  bundle:
+    name: Build the signed Play Store bundle (.aab)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: npx cap sync android
+      - name: Decode the upload keystore
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KS" ]; then echo "::error::Add the ANDROID_KEYSTORE_BASE64 secret first (see play/RELEASE.md)"; exit 1; fi
+          echo "$KS" | base64 -d > "$RUNNER_TEMP/upload.jks"
+          echo "ANDROID_KEYSTORE_FILE=$RUNNER_TEMP/upload.jks" >> "$GITHUB_ENV"
+      - name: Bundle
+        working-directory: android
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: ./gradlew bundleRelease --no-daemon
+      - name: Check the minimum SDK is 24 or higher (Play automatic protection)
+        run: |
+          min=$(sed -n 's/.*minSdkVersion = \([0-9]*\).*/\1/p' android/variables.gradle)
+          echo "minSdkVersion=$min"
+          [ "$min" -ge 24 ]
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ludo-realms-release-aab
+          path: android/app/build/outputs/bundle/release/app-release.aab
