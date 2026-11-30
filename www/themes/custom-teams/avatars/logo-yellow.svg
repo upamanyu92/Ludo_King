@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="Golden Strike logo">
+<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f9d482"/><stop offset="1" stop-color="#ac8120"/></linearGradient></defs>
+<path d="M64 8 112 24v38c0 28-20 50-48 58C36 112 16 90 16 62V24Z" fill="url(#g)" stroke="#1d1233" stroke-width="6" stroke-linejoin="round"/>
+<polygon points="64.0,32.0 71.9,51.1 92.5,52.7 76.8,66.2 81.6,86.3 64.0,75.5 46.4,86.3 51.2,66.2 35.5,52.7 56.1,51.1" fill="#5a3fd1" stroke="#1d1233" stroke-width="4" stroke-linejoin="round"/>
+</svg>

@@ -171,77 +171,7 @@ with sync_playwright() as p:
           return out;
         }""")
         print(res)
-    elif scenario == 'link2':
-        # two tabs linked through the tab transport; both sides driven by taps
-        import http.server, threading, functools
-        handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(ROOT / 'www'))
-        handler.log_message = lambda *a, **k: None
-        srv = http.server.ThreadingHTTPServer(('127.0.0.1', 8765), handler)
-        threading.Thread(target=srv.serve_forever, daemon=True).start()
-        pages = []
-        for i in range(2):
-            q = ctx.new_page()
-            q.on('console', lambda m, i=i: errors.append(f'p{i} console: ' + m.text) if m.type == 'error' else None)
-            q.on('pageerror', lambda e, i=i: errors.append(f'p{i} pageerror: ' + str(e)))
-            q.goto('http://127.0.0.1:8765/index.html')
-            q.wait_for_timeout(400)
-            q.evaluate("() => { window.__ludo.settings.set('sound', false); window.__ludo.settings.set('autoMove', true); }")
-            pages.append(q)
-        host, guest = pages
-        guest.evaluate("() => window.__ludo.setTheme('pirate')")
-        host.click('#btn-link'); host.click('#btn-tab-host')
-        host.wait_for_timeout(300)
-        guest.click('#btn-link'); guest.click('#btn-tab-join')
-        host.wait_for_selector('#btn-link-start', timeout=5000)
-        guest.wait_for_timeout(300)
-        guest.screenshot(path=str(OUT / 'link-lobby-guest.png'))
-        host.click('#btn-link-start')
-        host.wait_for_timeout(600)
-        for q in pages:
-            q.evaluate("() => { window.__ludo.renderer.speed = 30; }")
-        probe = """() => {
-          const a = window.__ludo; const g = a.game; const p = g.pending;
-          const out = { phase: g.state.phase, pending: p ? p.type : null, turns: g.state.turnCount, sheets: a.ui.sheets.join(','), sum: JSON.stringify(g.state.tokens) };
-          if (p && p.type === 'move') {
-            const k = g.state.moves[0]; const tk = a.renderer.tok(g.state.turn, k);
-            const [x, y] = a.renderer.toPx(tk.x, tk.y); const o = a.renderer.canvas.getBoundingClientRect();
-            out.x = x + o.left; out.y = y + o.top - a.renderer.cell * 0.2;
-          }
-          return out;
-        }"""
-        shot_done = False
-        for i in range(2500):
-            done = 0
-            for q in pages:
-                info = q.evaluate(probe)
-                if info['phase'] == 'over' and 'sheet-result' in info['sheets']:
-                    done += 1
-                elif info['pending'] == 'roll':
-                    q.click('#dice')
-                elif info['pending'] == 'move':
-                    q.mouse.click(info['x'], info['y'])
-            if i == 150 and not shot_done:
-                host.screenshot(path=str(OUT / 'link-host-mid.png'))
-                guest.screenshot(path=str(OUT / 'link-guest-mid.png'))
-                shot_done = True
-            if done == 2:
-                break
-            host.wait_for_timeout(40)
-        hi = host.evaluate(probe); gi = guest.evaluate(probe)
-        print('host ', hi['phase'], hi['turns'], hi['sheets'], host.evaluate("() => window.__ludo.game.state.ranking"))
-        print('guest', gi['phase'], gi['turns'], gi['sheets'], guest.evaluate("() => window.__ludo.game.state.ranking"))
-        print('states equal:', hi['sum'] == gi['sum'])
-        # rematch from the host, then the guest leaves mid-game
-        host.click('#btn-again')
-        host.wait_for_timeout(700)
-        print('rematch:', host.evaluate("() => window.__ludo.game.state.phase"), guest.evaluate("() => ({ phase: window.__ludo.game.state.phase, sheets: window.__ludo.ui.sheets.join(',') })"))
-        guest.click('#btn-pause'); guest.click('#btn-quit')
-        host.wait_for_timeout(700)
-        print('host after guest left:', host.evaluate("() => window.__ludo.ui.sheets.join(',')"), '|', host.evaluate("() => document.getElementById('lost-text').textContent"))
-        host.click('#btn-lost-cpu')
-        host.wait_for_timeout(400)
-        print('host continues:', host.evaluate("() => ({ kinds: window.__ludo.game.seats.map(s => s.kind), link: !!window.__ludo.game.link, running: window.__ludo.game.running, sheets: window.__ludo.ui.sheets.join(',') })"))
-        srv.shutdown()
+    # linked games between several tabs: see tools/link_test.py
     for e in errors:
         print('ERR', e)
     b.close()

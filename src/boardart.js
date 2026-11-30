@@ -34,6 +34,7 @@ export function drawBoard(ctx, size, theme, rot, active) {
   const shadesOf = (corner) => theme.teams[seatOf(corner)].shades;
   const ink = B.line;
   const lw = B.flat ? Math.max(2, c * 0.085) : Math.max(1, c * 0.035);
+  const look = theme.look || theme.id;
   const rnd = seeded(theme.id.length * 977 + 13);
 
   ctx.clearRect(0, 0, size, size);
@@ -48,7 +49,7 @@ export function drawBoard(ctx, size, theme, rot, active) {
   ctx.fill();
   ctx.save();
   ctx.clip();
-  if (theme.id === 'pirate') {
+  if (look === 'pirate') {
     // wood grain
     ctx.strokeStyle = rgba('#2a1505', 0.22);
     ctx.lineWidth = 1;
@@ -59,7 +60,7 @@ export function drawBoard(ctx, size, theme, rot, active) {
       ctx.bezierCurveTo(size * 0.3, y + rnd() * 6 - 3, size * 0.7, y + rnd() * 6 - 3, size, y + rnd() * 4 - 2);
       ctx.stroke();
     }
-  } else if (theme.id === 'space') {
+  } else if (look === 'space') {
     ctx.strokeStyle = rgba('#7cf5ff', 0.16);
     ctx.lineWidth = 1;
     for (let i = 0; i < 26; i++) {
@@ -78,14 +79,14 @@ export function drawBoard(ctx, size, theme, rot, active) {
       }
       ctx.stroke();
     }
-  } else if (theme.id === 'hero') {
+  } else if (look === 'hero') {
     ctx.fillStyle = rgba('#ffffff', 0.35);
     for (let y = 2; y < size; y += 7) for (let x = (Math.round(y / 7) % 2) * 3.5; x < size; x += 7) {
       ctx.beginPath();
       ctx.arc(x, y, 1.2, 0, TAU);
       ctx.fill();
     }
-  } else if (theme.id === 'wizard') {
+  } else if (look === 'wizard') {
     ctx.fillStyle = rgba('#ffd36b', 0.5);
     for (let i = 0; i < 40; i++) {
       const edge = Math.floor(rnd() * 4);
@@ -120,14 +121,14 @@ export function drawBoard(ctx, size, theme, rot, active) {
   ctx.save();
   ctx.clip();
 
-  if (theme.id === 'wizard' || theme.id === 'pirate') {
+  if (look === 'wizard' || look === 'pirate') {
     for (let i = 0; i < 260; i++) {
-      ctx.fillStyle = rgba(theme.id === 'wizard' ? '#7a5a1f' : '#6b3f14', 0.05 + rnd() * 0.07);
+      ctx.fillStyle = rgba(look === 'wizard' ? '#7a5a1f' : '#6b3f14', 0.05 + rnd() * 0.07);
       ctx.beginPath();
       ctx.arc(m + rnd() * 15 * c, m + rnd() * 15 * c, 0.5 + rnd() * 1.6, 0, TAU);
       ctx.fill();
     }
-  } else if (theme.id === 'space') {
+  } else if (look === 'space') {
     for (let i = 0; i < 110; i++) {
       ctx.fillStyle = rgba('#ffffff', 0.15 + rnd() * 0.5);
       ctx.beginPath();
@@ -162,7 +163,7 @@ export function drawBoard(ctx, size, theme, rot, active) {
     ctx.clip();
     const cx = x + w / 2;
     const cy = y + w / 2;
-    if (theme.id === 'hero') {
+    if (look === 'hero') {
       ctx.fillStyle = rgba('#ffffff', 0.28);
       for (let j = 0; j < 30; j++) for (let i = 0; i < 30; i++) {
         const px = x + i * c * 0.22 + (j % 2) * c * 0.11;
@@ -175,7 +176,7 @@ export function drawBoard(ctx, size, theme, rot, active) {
           ctx.fill();
         }
       }
-    } else if (theme.id === 'space') {
+    } else if (look === 'space') {
       ctx.strokeStyle = rgba('#ffffff', 0.2);
       ctx.lineWidth = 1;
       for (let i = 1; i <= 3; i++) {
@@ -183,7 +184,7 @@ export function drawBoard(ctx, size, theme, rot, active) {
         ctx.ellipse(cx, cy, c * (1.6 + i * 0.75), c * (0.9 + i * 0.5), -0.5, 0, TAU);
         ctx.stroke();
       }
-    } else if (theme.id === 'wizard') {
+    } else if (look === 'wizard') {
       ctx.strokeStyle = rgba('#ffffff', 0.3);
       ctx.lineWidth = 1.2;
       ctx.beginPath();
@@ -194,7 +195,7 @@ export function drawBoard(ctx, size, theme, rot, active) {
         starPath(ctx, cx + Math.cos((i * TAU) / 8 + 0.39) * c * 2.78, cy + Math.sin((i * TAU) / 8 + 0.39) * c * 2.78, c * 0.13, 4, 0.4);
         ctx.fill();
       }
-    } else if (theme.id === 'pirate') {
+    } else if (look === 'pirate') {
       ctx.strokeStyle = rgba('#ffffff', 0.26);
       ctx.lineWidth = 1.4;
       for (let j = 0; j < 9; j++) {
@@ -365,7 +366,7 @@ export function drawBoard(ctx, size, theme, rot, active) {
   ctx.lineWidth = Math.max(1.5, c * 0.08);
   ctx.strokeStyle = B.rim;
   ctx.stroke();
-  starPath(ctx, mx, mx, c * 0.3, theme.id === 'wizard' ? 4 : theme.id === 'hero' ? 8 : 5, theme.id === 'hero' ? 0.6 : 0.42);
+  starPath(ctx, mx, mx, c * 0.3, look === 'wizard' ? 4 : look === 'hero' ? 8 : 5, look === 'hero' ? 0.6 : 0.42);
   ctx.fillStyle = B.flat ? theme.ui.accent : B.rim;
   ctx.fill();
 

@@ -8,6 +8,7 @@ import { drawBoard, boardMetrics } from './boardart.js';
 import { Backdrop } from './backdrop.js';
 import { Fx } from './fx.js';
 import { drawCharacter, drawPortrait, newAnim, tickAnim } from './characters.js';
+import { drawAvatar, drawAvatarPortrait } from './avatar.js';
 import { TAU, clamp, lerp, ease, rgba, rand, roundRectPath } from './util.js';
 import { getTheme, UI_FONT_STACK } from './themes.js';
 
@@ -19,6 +20,13 @@ const STACKS = {
   2: { s: 0.8, at: [[-0.2, 0], [0.2, 0]] },
   3: { s: 0.72, at: [[-0.22, 0.12], [0.22, 0.12], [0, -0.16]] },
   4: { s: 0.66, at: [[-0.2, -0.16], [0.2, -0.16], [-0.2, 0.16], [0.2, 0.16]] },
+};
+// Round portraits are wider than the drawn characters, so they fan out further.
+const AVATAR_UNIT = 0.92;
+const AVATAR_STACKS = {
+  2: { s: 0.78, at: [[-0.3, 0.02], [0.3, 0.02]] },
+  3: { s: 0.7, at: [[-0.3, 0.16], [0.3, 0.16], [0, -0.2]] },
+  4: { s: 0.62, at: [[-0.3, -0.2], [0.3, -0.2], [-0.3, 0.2], [0.3, 0.2]] },
 };
 
 class Tweens {
@@ -166,7 +174,7 @@ export class Renderer {
   ensureBoardLayer() {
     const size = this.board.size;
     if (size < 20) return false;
-    const key = `${this.theme.id}:${size}:${this.rot}:${this.active.join('')}:${this.dpr}`;
+    const key = `${this.theme.id}:${this.theme.rev || 0}:${size}:${this.rot}:${this.active.join('')}:${this.dpr}`;
     if (key === this.boardKey) return true;
     this.boardKey = key;
     const pad = Math.round(size * 0.06);
@@ -218,6 +226,11 @@ export class Renderer {
     }
   }
 
+  /** Token size in cells: round portraits are a little smaller than the drawn characters. */
+  unitOf(seat) {
+    return this.theme.teams[seat].custom ? AVATAR_UNIT : TOKEN_UNIT;
+  }
+
   tok(seat, k) {
     return this.tokens.find((t) => t.seat === seat && t.k === k);
   }
@@ -243,7 +256,7 @@ export class Renderer {
     for (const g of groups.values()) {
       const n = g.length;
       if (n < 2) continue;
-      const preset = STACKS[n];
+      const preset = (this.theme.teams[g[0].seat].custom ? AVATAR_STACKS : STACKS)[n];
       g.forEach((tk, i) => {
         if (preset) {
           tk.gx += preset.at[i][0];
@@ -308,7 +321,7 @@ export class Renderer {
     for (const k of this.movable.ks) {
       const tk = this.tok(this.movable.seat, k);
       const [x, y] = this.toPx(tk.x, tk.y);
-      const u = cell * TOKEN_UNIT * tk.scale;
+      const u = cell * this.unitOf(tk.seat) * tk.scale;
       const d = Math.hypot(px - x, py - (y - u * 0.25));
       if (d < Math.max(26, u * 0.85) && d < bestD) {
         bestD = d;
@@ -431,7 +444,14 @@ export class Renderer {
     this.setMood(e.seat, 'cheer', 1.8);
     for (const v of e.victims) this.setMood(v.seat, 'sad', 2.2);
     const jobs = e.victims.map((v) => this.flyToYard(v.seat, v.k));
-    jobs.push(this.playCameo(e.seat, fxT.capture));
+    const teamA = this.theme.teams[e.seat];
+    if (teamA.custom) {
+      const v = e.victims[0];
+      const vm = this.theme.teams[v.seat].members[v.k];
+      jobs.push(this.playCameo(e.seat, teamA.members[e.k].name, { k: e.k, sub: 'knocked out', victim: { seat: v.seat, k: v.k, name: vm.name, extra: e.victims.length - 1 } }));
+    } else {
+      jobs.push(this.playCameo(e.seat, fxT.capture));
+    }
     await Promise.all(jobs);
   }
 
@@ -450,16 +470,19 @@ export class Renderer {
     const hop = this.tweens.add(0.5, (e, p) => {
       tk.lift = Math.abs(Math.sin(p * Math.PI * 2)) * 0.7;
     });
-    await Promise.all([hop, this.playCameo(seat, fxT.home)]);
+    const teamH = this.theme.teams[seat];
+    const homeCameo = teamH.custom ? this.playCameo(seat, teamH.members[k].name, { k, sub: 'is home!' }) : this.playCameo(seat, fxT.home);
+    await Promise.all([hop, homeCameo]);
     tk.lift = 0;
     tk.busy = false;
   }
 
   /** A slanted ribbon with a big character and a word, across the board. */
-  async playCameo(seat, text) {
+  async playCameo(seat, text, opts = {}) {
     if (this.quality !== 'high') return;
-    const cameo = { seat, text, k: 0, anim: newAnim() };
+    const cameo = { seat, text, k: 0, anim: newAnim(), mk: opts.k || 0, sub: opts.sub || '', victim: opts.victim || null, vanim: newAnim() };
     cameo.anim.mood = 'cheer';
+    cameo.vanim.mood = 'dizzy';
     this.cameo = cameo;
     await this.tweens.add(1.05, (e, p) => {
       cameo.k = p;
@@ -503,8 +526,8 @@ export class Renderer {
     c.moodT = 1.1;
     c.hopT = 0;
     if (quip) {
-      const lines = c.team.lines.out.concat(c.team.lines.six);
-      c.bubble = { text: lines[Math.floor(Math.random() * lines.length)], life: 0, max: 1.8 };
+      const lines = c.team.custom ? c.team.members[c.i].quips.home.concat(c.team.members[c.i].quips.six) : c.team.lines.out.concat(c.team.lines.six);
+      if (lines.length) c.bubble = { text: lines[Math.floor(Math.random() * lines.length)], life: 0, max: 1.8 };
     }
   }
 
@@ -554,7 +577,8 @@ export class Renderer {
       ctx.save();
       ctx.translate(x, baseY - u * 0.06 - c.lift * u);
       ctx.scale(2 - c.sqy, c.sqy);
-      drawCharacter(ctx, c.team.char, 0, 0, u, c.anim, sh);
+      if (c.team.custom) drawAvatar(ctx, c.team, c.i, 0, 0, u * 0.92, c.anim, sh);
+      else drawCharacter(ctx, c.team.char, 0, 0, u, c.anim, sh);
       ctx.restore();
       if (c.bubble) {
         c.bubble.life += dt;
@@ -567,8 +591,8 @@ export class Renderer {
   // -------------------------------------------------------- portraits ---
 
   /** Register a small canvas that shows one seat's character face. */
-  addPortrait(canvas, seat, group = '') {
-    const p = { canvas, seat, group, anim: newAnim(), mood: 'idle', moodT: 0 };
+  addPortrait(canvas, seat, group = '', k = 0) {
+    const p = { canvas, seat, group, k, anim: newAnim(), mood: 'idle', moodT: 0 };
     this.portraits.push(p);
     this.sizePortrait(p);
     return p;
@@ -603,7 +627,8 @@ export class Renderer {
       const H = p.canvas.height;
       g.clearRect(0, 0, W, H);
       const team = this.theme.teams[p.seat];
-      drawPortrait(g, team.char, W, H, p.anim, team.shades);
+      if (team.custom) drawAvatarPortrait(g, team, p.k || 0, W, H, p.anim, team.shades);
+      else drawPortrait(g, team.char, W, H, p.anim, team.shades);
     }
   }
 
@@ -674,7 +699,7 @@ export class Renderer {
   drawToken(ctx, tk, dt) {
     const cell = this.cell;
     const [x, y] = this.toPx(tk.x, tk.y);
-    const u = cell * TOKEN_UNIT * tk.scale;
+    const u = cell * this.unitOf(tk.seat) * tk.scale;
     const team = this.theme.teams[tk.seat];
     const sh = team.shades;
     const movable = this.movable && this.movable.seat === tk.seat && this.movable.ks.includes(tk.k);
@@ -721,7 +746,8 @@ export class Renderer {
     ctx.translate(x, py - u * 0.05);
     ctx.rotate(tk.rot);
     ctx.scale(tk.sqx * grow, tk.sqy * grow);
-    drawCharacter(ctx, team.char, 0, 0, u, a, sh);
+    if (team.custom) drawAvatar(ctx, team, tk.k, 0, 0, u, a, sh, this.quality === 'high');
+    else drawCharacter(ctx, team.char, 0, 0, u, a, sh);
     ctx.restore();
   }
 
@@ -778,6 +804,11 @@ export class Renderer {
     c.anim.t = this.time;
     c.anim.flap = 1;
     const u = hgt * 0.86;
+    if (team.custom) {
+      this.drawCustomCameo(ctx, c, team, b, hgt, u);
+      ctx.restore();
+      return;
+    }
     drawCharacter(ctx, team.char, -b.size * 0.27, hgt * 0.56, u, c.anim, sh);
     // word
     const size = Math.min(hgt * 0.46, (b.size * 0.52) / Math.max(3, c.text.length) * 1.7);
@@ -791,6 +822,41 @@ export class Renderer {
     ctx.fillStyle = '#ffffff';
     ctx.fillText(c.text, b.size * 0.14, 2);
     ctx.restore();
+  }
+
+  /** The banner for the custom teams: who did it, and to whom. */
+  drawCustomCameo(ctx, c, team, b, hgt, u) {
+    const sh = team.shades;
+    const vTeam = c.victim ? this.theme.teams[c.victim.seat] : null;
+    c.anim.t = this.time;
+    drawAvatar(ctx, team, c.mk, -b.size * 0.37, hgt * 0.56, u, c.anim, sh);
+    if (vTeam) {
+      c.vanim.t = this.time;
+      ctx.save();
+      ctx.translate(b.size * 0.37, hgt * 0.56);
+      ctx.rotate(0.12);
+      drawAvatar(ctx, vTeam, c.victim.k, 0, 0, u * 0.9, c.vanim, vTeam.shades);
+      ctx.restore();
+    }
+    const room = b.size * (vTeam ? 0.4 : 0.62);
+    const cx = vTeam ? 0 : b.size * 0.12;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round';
+    const line = (str, base, y, fill) => {
+      ctx.font = `${base}px ${this.theme.font}`;
+      const w = ctx.measureText(str).width;
+      const size = w > room ? base * (room / w) : base;
+      ctx.font = `${size}px ${this.theme.font}`;
+      ctx.lineWidth = Math.max(4, size * 0.2);
+      ctx.strokeStyle = INK;
+      ctx.strokeText(str, cx, y);
+      ctx.fillStyle = fill;
+      ctx.fillText(str, cx, y);
+    };
+    line(c.text, hgt * 0.34, -hgt * 0.24, '#ffffff');
+    line(c.sub, hgt * 0.22, hgt * 0.02, this.theme.ui.accent);
+    if (vTeam) line(c.victim.name + (c.victim.extra > 0 ? ` +${c.victim.extra}` : '') + '!', hgt * 0.34, hgt * 0.28, '#ffffff');
   }
 
   drawGame(ctx, dtReal) {
@@ -875,8 +941,8 @@ export class Renderer {
         continue;
       }
       const [x, y] = this.toPx(bb.tk.x, bb.tk.y);
-      const u = cell * TOKEN_UNIT * bb.tk.scale;
-      this.drawBubble(ctx, x, y - u * 1.2 - bb.tk.lift * cell, bb);
+      const u = cell * this.unitOf(bb.tk.seat) * bb.tk.scale;
+      this.drawBubble(ctx, x, y - u * 1.45 - bb.tk.lift * cell, bb);
     }
     void margin;
   }

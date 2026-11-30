@@ -13,7 +13,7 @@ export class Backdrop {
   }
 
   setup(theme, w, h, dpr) {
-    const key = `${theme.id}:${w}x${h}@${dpr}`;
+    const key = `${theme.id}:${theme.rev || 0}:${w}x${h}@${dpr}`;
     if (key === this.key) return;
     this.key = key;
     this.theme = theme;
@@ -31,7 +31,7 @@ export class Backdrop {
     g.fillRect(0, 0, w, h);
     const rnd = seeded(theme.id.charCodeAt(0) * 31 + 7);
     this.items = [];
-    this[theme.id](g, w, h, rnd);
+    this[theme.look || theme.id](g, w, h, rnd);
   }
 
   blob(g, x, y, r, color, alpha) {
@@ -221,7 +221,7 @@ export class Backdrop {
     if (!theme) return;
     ctx.drawImage(this.layer, 0, 0, w, h);
     if (quality !== 'high') return;
-    const id = theme.id;
+    const id = theme.look || theme.id;
 
     if (id === 'space') {
       ctx.globalCompositeOperation = 'lighter';

@@ -6,6 +6,7 @@ import * as E from './engine.js';
 import { chooseMove } from './ai.js';
 import { savedGame } from './settings.js';
 import { pick } from './util.js';
+import { customOrder } from './themes.js';
 
 function rollDie() {
   try {
@@ -21,10 +22,13 @@ const ORDINAL = ['1st', '2nd', '3rd', '4th'];
 
 export class Game {
   /**
-   * config: { seats: [{ kind, name }], level, link, local }
+   * config: { seats: [{ kind, name, peer }], level, link, local }
    *   kind  - 'human' | 'cpu' | 'remote' | null (empty seat)
-   *   link  - a Link for two-phone games, otherwise null
+   *   peer  - host only: the friend who plays a 'remote' seat
+   *   link  - a Link for games with friends on other phones, otherwise null
    *   local - this device's seat in a linked game
+   * In a linked game the host is in charge: it rolls every die (computer
+   * players' too) and plays the computer's moves, and tells everyone.
    */
   constructor(app, config, resumeState = null) {
     this.app = app;
@@ -39,15 +43,33 @@ export class Game {
     this.humans = this.seats.filter((s) => s.kind === 'human').length;
     this.hadPeople = this.seats.some((s) => s.kind === 'human' || s.kind === 'remote');
     if (this.link) {
-      this.offResync = this.link.on('resync', () => {
-        if (this.link && this.link.isHost) this.link.send('state', { s: this.state });
-      });
+      const offs = [
+        this.link.on('resync', (m) => {
+          if (this.link && this.link.isHost) this.link.send('state', { s: this.state }, m.from);
+        }),
+      ];
+      if (this.link.isHost) {
+        offs.push(this.link.on('peerlost', (info) => this.peerLost(info)));
+      } else {
+        offs.push(this.link.on('drop', (m) => this.seatDropped(m.seat)));
+      }
+      this.offResync = () => offs.forEach((off) => off());
     }
   }
 
   /** Seats are named after the current realm's characters. */
   name(seat) {
     return this.app.renderer.theme.teams[seat].name;
+  }
+
+  /** The name of one token's character; the team name for the built-in realms. */
+  charName(seat, k) {
+    const team = this.app.renderer.theme.teams[seat];
+    return team.custom ? team.members[k].name : team.name;
+  }
+
+  get custom() {
+    return !!this.app.renderer.theme.teams[0].custom;
   }
 
   isYou(seat) {
@@ -112,19 +134,51 @@ export class Game {
 
   async run() {
     this.running = true;
-    try {
-      while (!this.dead && this.state.phase !== 'over') await this.turn();
-    } catch (err) {
-      this.running = false;
-      if (this.dead) return;
-      if (err && (err.message === 'closed' || err.message === 'reset')) {
-        this.app.onLinkLost(this);
-        return;
+    while (!this.dead && this.state.phase !== 'over') {
+      try {
+        await this.turn();
+      } catch (err) {
+        if (this.dead) {
+          this.running = false;
+          return;
+        }
+        // A friend dropped while we waited for them: the seat is now the computer's. Go again.
+        if (err && err.message === 'peerlost') continue;
+        this.running = false;
+        if (err && (err.message === 'closed' || err.message === 'reset')) {
+          this.app.onLinkLost(this);
+          return;
+        }
+        throw err;
       }
-      throw err;
     }
     this.running = false;
     if (!this.dead) await this.finish();
+  }
+
+  /** Host: a friend left. A computer player takes their seat for everyone. */
+  peerLost({ peer, name }) {
+    this.seats.forEach((s, seat) => {
+      if (s.kind === 'remote' && s.peer === peer) {
+        s.kind = 'cpu';
+        if (this.link) this.link.send('drop', { seat });
+        this.afterDrop(s.name || name);
+      }
+    });
+  }
+
+  /** Guest: the host says a friend left. */
+  seatDropped(seat) {
+    const s = this.seats[seat];
+    if (!s || s.kind !== 'remote') return;
+    s.kind = 'cpu';
+    this.afterDrop(s.name);
+  }
+
+  afterDrop(name) {
+    this.app.ui.toast(`${name || 'A friend'} left. The computer takes over.`);
+    this.app.ui.refreshPlates(this);
+    if (this.state.phase !== 'over') this.app.ui.setTurn(this, this.state.turn);
   }
 
   /** Carry on against the computer after a linked player has left. */
@@ -157,8 +211,9 @@ export class Game {
       }
     }
 
-    const k = await this.obtainMove(seat, kind, st.moves);
+    const k = await this.obtainMove(seat, this.seats[seat].kind, st.moves);
     if (this.dead) return;
+    if (st.dice === 6 && this.custom) this.quip(seat, k, 'six', 0.8);
     const out = E.move(st, k);
     await this.animate(out.events);
     if (this.dead) return;
@@ -196,16 +251,19 @@ export class Game {
       if (link) link.send('roll', { v });
       return v;
     }
+    const link = this.link;
     if (kind === 'cpu') {
       ui.setStatus(`${this.name(seat)} is rolling.`);
+      if (link && !link.isHost) return (await link.expect('roll')).v;
       await renderer.wait(0.5);
-      return rollDie();
+      const v = rollDie();
+      if (link) link.send('roll', { v });
+      return v;
     }
-    const link = this.link;
     if (!link) throw new Error('closed');
     ui.setStatus(`Waiting for ${this.name(seat)}.`);
     if (link.isHost) {
-      await link.expect('rollReq');
+      await link.expect('rollReq', this.seats[seat].peer);
       const v = rollDie();
       link.send('roll', { v });
       return v;
@@ -236,7 +294,7 @@ export class Game {
       const o = renderer.canvas.getBoundingClientRect();
       renderer.sparkle(cx - o.left, cy - o.top, renderer.theme.fx.sparks);
       renderer.setMood(seat, 'cheer', 1.2);
-      this.quip(seat, res.moves[0] ?? 0, 'six', 0.4);
+      if (!this.custom) this.quip(seat, res.moves[0] ?? 0, 'six', 0.4);
     }
     if (!res.moves.length) {
       ui.setStatus(res.again ? 'No move for that six. Roll again.' : `No move for a ${value}.`);
@@ -272,21 +330,29 @@ export class Game {
       if (this.link) this.link.send('move', { k });
       return k;
     }
+    const link = this.link;
     if (kind === 'cpu') {
       ui.setStatus(`${this.name(seat)} is thinking.`);
+      if (link && !link.isHost) {
+        const m = await link.expect('move');
+        return moves.includes(m.k) ? m.k : moves[0];
+      }
       await renderer.wait(0.45);
-      return chooseMove(st, this.level);
+      const k = chooseMove(st, this.level);
+      if (link) link.send('move', { k });
+      return k;
     }
-    if (!this.link) throw new Error('closed');
+    if (!link) throw new Error('closed');
     ui.setStatus(`Waiting for ${this.name(seat)}.`);
-    const m = await this.link.expect('move');
+    const m = await link.expect('move', link.isHost ? this.seats[seat].peer : null);
     return moves.includes(m.k) ? m.k : moves[0];
   }
 
   quip(seat, k, kind, chance = 0.5) {
     const { renderer, settings } = this.app;
     if (!settings.get('chatter') || Math.random() > chance) return;
-    const lines = renderer.theme.teams[seat].lines[kind];
+    const team = renderer.theme.teams[seat];
+    const lines = team.custom ? team.members[k].quips[kind] : team.lines[kind];
     if (lines && lines.length) renderer.say(seat, k, pick(lines));
   }
 
@@ -307,7 +373,12 @@ export class Game {
         const hitMe = e.victims.some((v) => this.seats[v.seat].kind === 'human') && this.seats[e.seat].kind !== 'human';
         this.quip(e.seat, e.k, 'capture', 0.9);
         for (const v of e.victims) this.quip(v.seat, v.k, 'hit', 0.8);
-        ui.setStatus(`${this.label(e.seat)} sent ${e.victims.map((v) => this.label(v.seat)).join(' and ')} back to the yard.`);
+        if (this.custom) {
+          const who = e.victims.map((v) => this.charName(v.seat, v.k)).join(' and ');
+          ui.setStatus(`${this.charName(e.seat, e.k)} knocked out ${who}!`);
+        } else {
+          ui.setStatus(`${this.label(e.seat)} sent ${e.victims.map((v) => this.label(v.seat)).join(' and ')} back to the yard.`);
+        }
         await renderer.playCapture(e, () => {
           sound.play('capture');
           haptics.fire(hitMe ? 'hit' : 'capture');
@@ -316,6 +387,7 @@ export class Game {
         sound.play('home');
         haptics.fire('home');
         this.quip(e.seat, e.k, 'home', 0.9);
+        if (this.custom) ui.setStatus(`${this.charName(e.seat, e.k)} made it home!`);
         ui.refreshPlates(this);
         await renderer.playHome(e.seat, e.k);
       } else if (e.type === 'finish') {
@@ -347,7 +419,7 @@ export class Game {
       if (!people.length) E.finishByProgress(st);
     }
     if (!link && st.phase === 'roll') {
-      savedGame.store({ seats: this.seats, level: this.level, state: st, theme: this.app.settings.get('theme') });
+      savedGame.store({ seats: this.seats, level: this.level, state: st, theme: this.app.settings.get('theme'), teams: customOrder() });
     }
   }
 

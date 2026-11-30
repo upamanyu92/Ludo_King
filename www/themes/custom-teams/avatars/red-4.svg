@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="Circuit, Tech of Crimson Guard">
+<defs><radialGradient id="bg" cx=".5" cy=".3" r=".85"><stop offset="0" stop-color="#f3a5b0"/><stop offset="1" stop-color="#7e1f2b"/></radialGradient></defs>
+<rect width="256" height="256" fill="url(#bg)"/>
+<path d="M128 118L348.0 118.0L346.1 146.7ZM128 118L318.5 228.0L302.5 251.9ZM128 118L238.0 308.5L212.2 321.3ZM128 118L128.0 338.0L99.3 336.1ZM128 118L18.0 308.5L-5.9 292.5ZM128 118L-62.5 228.0L-75.3 202.2ZM128 118L-92.0 118.0L-90.1 89.3ZM128 118L-62.5 8.0L-46.5 -15.9ZM128 118L18.0 -72.5L43.8 -85.3ZM128 118L128.0 -102.0L156.7 -100.1ZM128 118L238.0 -72.5L261.9 -56.5ZM128 118L318.5 8.0L331.3 33.8Z" fill="#fff" opacity=".12"/>
+<path d="M16 256C16 206 58 188 128 188C198 188 240 206 240 256Z" fill="#e5384f" stroke="#1d1233" stroke-width="5" stroke-linejoin="round"/>
+<path d="M40 256C44 222 70 204 128 204" fill="none" stroke="#ef8895" stroke-width="5" stroke-linecap="round" opacity=".7"/>
+<path d="M96 188 L128 222 L160 188" fill="#ffd166" stroke="#1d1233" stroke-width="5" stroke-linejoin="round"/>
+<path d="M128 208l18 10v20l-18 10-18-10v-20z" fill="#ffd166" stroke="#1d1233" stroke-width="4" stroke-linejoin="round"/><circle cx="128" cy="228" r="6" fill="#1d1233"/>
+<rect x="106" y="156" width="44" height="40" rx="14" fill="#d8c2ac" stroke="#1d1233" stroke-width="5"/>
+<circle cx="82" cy="124" r="11" fill="#f6dcc3" stroke="#1d1233" stroke-width="5"/><circle cx="174" cy="124" r="11" fill="#f6dcc3" stroke="#1d1233" stroke-width="5"/>
+<ellipse cx="128" cy="118" rx="48" ry="54" fill="#f6dcc3" stroke="#1d1233" stroke-width="5"/>
+<path d="M82 102C80 70 104 58 128 58C152 58 176 70 174 102C162 84 94 84 82 102Z" fill="#5a3118" stroke="#1d1233" stroke-width="5" stroke-linejoin="round"/>
+<path d="M72 118H184" stroke="#1d1233" stroke-width="14" stroke-linecap="round"/><path d="M72 118H184" stroke="#952433" stroke-width="8" stroke-linecap="round"/>
+<circle cx="106" cy="118" r="21" fill="#1d1233"/><circle cx="106" cy="118" r="16" fill="#ffd166"/><circle cx="108" cy="119" r="6" fill="#1d1233"/><circle cx="101" cy="111" r="4" fill="#fff" opacity=".85"/>
+<circle cx="150" cy="118" r="21" fill="#1d1233"/><circle cx="150" cy="118" r="16" fill="#ffd166"/><circle cx="152" cy="119" r="6" fill="#1d1233"/><circle cx="145" cy="111" r="4" fill="#fff" opacity=".85"/>
+<path d="M176 122L196 84" stroke="#1d1233" stroke-width="9" stroke-linecap="round"/><circle cx="197" cy="80" r="8" fill="#ffd166" stroke="#1d1233" stroke-width="4"/>
+<path d="M124 134Q128 140 132 134" fill="none" stroke="#a08f7f" stroke-width="4" stroke-linecap="round"/>
+<path d="M110 154Q128 164 146 154" fill="none" stroke="#1d1233" stroke-width="5" stroke-linecap="round"/>
+</svg>

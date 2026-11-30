@@ -2,6 +2,7 @@
 // particles and the sound. All characters are original designs.
 
 import { palette } from './util.js';
+import { TEAM_SEAT_ORDER, builtInPack, cleanAssignment, defaultAssignment } from './pack.js';
 
 const UI_FONT = '"Baloo 2", "Trebuchet MS", "Segoe UI", sans-serif';
 
@@ -133,8 +134,81 @@ export const THEMES = {
     music: { bpm: 96, root: 48, scale: [0, 2, 4, 5, 7, 9, 11], chords: [0, 3, 4, 0], pad: 'sawtooth', lead: 'square', swing: 0 },
     sound: { hop: 'pop', capture: 'punch' },
   },
+
+  // Four teams of four characters, described by public/themes/custom-teams.
+  // Its `teams` list is rebuilt from the pack by setCustomPack/assignCustomTeams.
+  custom: {
+    id: 'custom',
+    look: 'hero',
+    name: 'Custom Hero Teams',
+    genre: 'Your own heroes',
+    blurb: 'Four teams of four heroes, one hero for every token. Swap in your own art and names.',
+    font: `"Bangers", ${UI_FONT}`,
+    rev: 0,
+    teams: [],
+    ui: { bg: ['#141a52', '#34165a'], ink: '#fffbe8', soft: '#c4c8f5', panel: '#1f256b', edge: '#4c57c9', accent: '#ffd24d', accentInk: '#1b1036' },
+    board: {
+      frame: ['#3a2f9a', '#1a1352'], rim: '#ffd24d', base: '#fffbe8', tile: ['#ffffff', '#f1f1ff'], tileEdge: '#141024',
+      line: '#141024', star: '#141024', centre: '#141024', flat: true, glow: false, radius: 0.08,
+    },
+    dice: { face: '#ffffff', edge: '#d7d9f5', pip: '#141024', glow: '#ffd24d' },
+    fx: { capture: 'KO!', home: 'HOME!', six: 'SIX!', sparks: ['#ffd24d', '#ffffff', '#ff5d5d', '#5db8ff'], additive: false },
+    music: { bpm: 100, root: 48, scale: [0, 2, 4, 5, 7, 9, 11], chords: [0, 3, 4, 0], pad: 'sawtooth', lead: 'square', swing: 0 },
+    sound: { hop: 'pop', capture: 'punch' },
+  },
 };
 
-export const THEME_IDS = ['space', 'wizard', 'pirate', 'hero'];
+export const THEME_IDS = ['space', 'wizard', 'pirate', 'hero', 'custom'];
 export const UI_FONT_STACK = UI_FONT;
 export const getTheme = (id) => THEMES[id] || THEMES.space;
+
+// ------------------------------------------------------ custom hero teams ---
+
+const customState = { pack: builtInPack(), order: defaultAssignment() };
+
+/** The engine speaks of out/capture/hit/home/six; the pack of rollSix/capture/captured/home. */
+function engineLines(member) {
+  const l = member.lines;
+  return { out: [], six: l.rollSix, capture: l.capture, hit: l.captured, home: l.home };
+}
+
+function rebuildCustom() {
+  const { pack, order } = customState;
+  const theme = THEMES.custom;
+  theme.teams = order.map((teamId) => {
+    const t = pack.teams[teamId];
+    return {
+      char: null,
+      custom: true,
+      teamId,
+      name: t.teamName,
+      color: t.primaryColor,
+      accent: t.accentColor,
+      shades: palette(t.primaryColor),
+      members: t.members.map((m) => ({ ...m, quips: engineLines(m) })),
+      logoImg: t.logoImg,
+      lines: { out: [], six: [], capture: [], hit: [], home: [] },
+    };
+  });
+  // the quip lines of the team's first member stand in wherever one team voice is needed
+  for (const tm of theme.teams) tm.lines = tm.members[0].quips;
+  theme.rev++;
+}
+
+/** Use a pack (from teams.json) for the custom theme. */
+export function setCustomPack(pack) {
+  customState.pack = pack;
+  rebuildCustom();
+}
+
+/** Choose which team plays in each seat, as a list of four team ids. */
+export function assignCustomTeams(order) {
+  customState.order = cleanAssignment(order);
+  rebuildCustom();
+}
+
+export const customOrder = () => customState.order.slice();
+export const customPack = () => customState.pack;
+export const TEAM_IDS = TEAM_SEAT_ORDER;
+
+rebuildCustom();

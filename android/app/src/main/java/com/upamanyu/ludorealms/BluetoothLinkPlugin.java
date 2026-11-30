@@ -29,23 +29,26 @@ import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * A two-phone link over Bluetooth Classic (RFCOMM serial).
+ * A group link over Bluetooth Classic (RFCOMM serial), up to four phones.
  *
- * One phone hosts: it opens a server socket and becomes discoverable.
- * The other joins: it picks the host from paired or nearby devices.
- * After that both sides exchange newline-terminated UTF-8 text lines.
+ * One phone hosts: it opens a server socket, becomes discoverable and lets up
+ * to three friends in. Each friend joins by picking the host from paired or
+ * nearby devices. Every link then carries newline-terminated UTF-8 text lines.
+ * The host sees each friend as a separate peer; a friend sees only the host.
  *
  * Events sent to the web layer:
- *   connected    { name, address }
- *   message      { data }            one event per received line
- *   disconnected { reason }
- *   deviceFound  { name, address }   during a scan
+ *   connected    { peer, name, address }
+ *   message      { peer, data }          one event per received line
+ *   disconnected { peer, reason }
+ *   deviceFound  { name, address }       during a scan
  *   scanFinished {}
  */
 @CapacitorPlugin(
@@ -70,9 +73,26 @@ public class BluetoothLinkPlugin extends Plugin {
     private static final int DISCOVERABLE_SECONDS = 120;
 
     private BluetoothAdapter adapter;
+    private static final String HOST_PEER = "host";
+
+    /** One connected phone. */
+    private static final class Peer {
+
+        final String id;
+        final BluetoothSocket socket;
+        final OutputStream out;
+
+        Peer(String id, BluetoothSocket socket, OutputStream out) {
+            this.id = id;
+            this.socket = socket;
+            this.out = out;
+        }
+    }
+
+    private BluetoothAdapter adapter;
     private BluetoothServerSocket serverSocket;
-    private BluetoothSocket socket;
-    private OutputStream out;
+    private final Map<String, Peer> peers = new ConcurrentHashMap<>();
+    private int nextPeer = 1;
     private BroadcastReceiver scanReceiver;
     private final ExecutorService writer = Executors.newSingleThreadExecutor();
     private volatile boolean closing = false;
@@ -168,12 +188,13 @@ public class BluetoothLinkPlugin extends Plugin {
 
     // -------------------------------------------------------------- host ---
 
-    /** Open a game for one friend to join and make this phone visible. */
+    /** Open a game for up to `max` friends (default 3) and make this phone visible. */
     @PluginMethod
     public void host(PluginCall call) {
         if (!usable(call)) return;
         closeLink();
         closing = false;
+        final int max = Math.max(1, Math.min(3, call.getInt("max", 3)));
         final BluetoothServerSocket server;
         try {
             server = adapter.listenUsingInsecureRfcommWithServiceRecord(SERVICE_NAME, SERVICE_UUID);
@@ -185,14 +206,27 @@ public class BluetoothLinkPlugin extends Plugin {
         Thread accept = new Thread(
             () -> {
                 try {
-                    BluetoothSocket s = server.accept();
+                    // keep taking friends until the table is full or hosting is stopped
+                    while (!closing && peers.size() < max) {
+                        BluetoothSocket s = server.accept();
+                        try {
+                            onConnected(s, "p" + (nextPeer++));
+                        } catch (IOException e) {
+                            // one bad connection should not close the game for the others
+                            try {
+                                s.close();
+                            } catch (IOException ignored) {}
+                        }
+                    }
+                } catch (IOException | SecurityException e) {
+                    // accept() throws when the server socket is closed; that is a normal cancel
+                } finally {
                     try {
                         server.close();
                     } catch (IOException ignored) {}
-                    if (serverSocket == server) serverSocket = null;
-                    onConnected(s);
-                } catch (IOException | SecurityException e) {
-                    // accept() throws when the server socket is closed; that is a normal cancel
+                    synchronized (BluetoothLinkPlugin.this) {
+                        if (serverSocket == server) serverSocket = null;
+                    }
                 }
             },
             "ludo-bt-accept"
@@ -207,6 +241,22 @@ public class BluetoothLinkPlugin extends Plugin {
         } catch (RuntimeException e) {
             // Hosting still works for phones that are already paired.
             call.resolve();
+        }
+    }
+
+    /** Stop letting new friends in. Friends who are already connected stay. */
+    @PluginMethod
+    public void stopHosting(PluginCall call) {
+        closeServer();
+        call.resolve();
+    }
+
+    private synchronized void closeServer() {
+        if (serverSocket != null) {
+            try {
+                serverSocket.close();
+            } catch (IOException ignored) {}
+            serverSocket = null;
         }
     }
 
@@ -308,7 +358,7 @@ public class BluetoothLinkPlugin extends Plugin {
                     BluetoothDevice device = adapter.getRemoteDevice(address);
                     s = device.createInsecureRfcommSocketToServiceRecord(SERVICE_UUID);
                     s.connect();
-                    onConnected(s);
+                    onConnected(s, HOST_PEER);
                     call.resolve();
                 } catch (IOException | SecurityException e) {
                     if (s != null) {
@@ -327,12 +377,12 @@ public class BluetoothLinkPlugin extends Plugin {
 
     // -------------------------------------------------------------- link ---
 
-    private void onConnected(BluetoothSocket s) throws IOException {
-        synchronized (this) {
-            socket = s;
-            out = s.getOutputStream();
-        }
-        notifyListeners("connected", describe(s.getRemoteDevice()));
+    private void onConnected(BluetoothSocket s, String id) throws IOException {
+        final Peer peer = new Peer(id, s, s.getOutputStream());
+        peers.put(id, peer);
+        JSObject hello = describe(s.getRemoteDevice());
+        hello.put("peer", id);
+        notifyListeners("connected", hello);
         Thread reader = new Thread(
             () -> {
                 try {
@@ -341,54 +391,58 @@ public class BluetoothLinkPlugin extends Plugin {
                     while ((line = in.readLine()) != null) {
                         if (line.isEmpty()) continue;
                         JSObject msg = new JSObject();
+                        msg.put("peer", id);
                         msg.put("data", line);
                         notifyListeners("message", msg);
                     }
                 } catch (IOException ignored) {
                     // falls through to the disconnect notice
                 }
-                boolean wasOurs;
-                synchronized (this) {
-                    wasOurs = socket == s;
-                }
+                boolean wasOurs = peers.remove(id, peer);
+                try {
+                    s.close();
+                } catch (IOException ignored) {}
                 if (wasOurs && !closing) {
                     JSObject info = new JSObject();
+                    info.put("peer", id);
                     info.put("reason", "The Bluetooth connection was lost.");
                     notifyListeners("disconnected", info);
                 }
-                if (wasOurs) closeLink();
             },
-            "ludo-bt-read"
+            "ludo-bt-read-" + id
         );
         reader.setDaemon(true);
         reader.start();
     }
 
-    /** Send one line of text to the other phone. */
+    /** Send one line of text to one peer, or to every peer when none is named. */
     @PluginMethod
     public void send(PluginCall call) {
         final String data = call.getString("data");
+        final String to = call.getString("peer");
         if (data == null) {
             call.reject("Nothing to send.");
             return;
         }
+        final byte[] bytes = (data.replace("\n", " ") + "\n").getBytes(StandardCharsets.UTF_8);
         writer.execute(
             () -> {
-                OutputStream stream;
-                synchronized (this) {
-                    stream = out;
+                boolean sent = false;
+                for (Peer p : peers.values()) {
+                    if (to != null && !to.equals(p.id)) continue;
+                    try {
+                        p.out.write(bytes);
+                        p.out.flush();
+                        sent = true;
+                    } catch (IOException e) {
+                        // the reader thread notices the broken link and reports it
+                        try {
+                            p.socket.close();
+                        } catch (IOException ignored) {}
+                    }
                 }
-                if (stream == null) {
-                    call.reject("Not connected.");
-                    return;
-                }
-                try {
-                    stream.write((data.replace("\n", " ") + "\n").getBytes(StandardCharsets.UTF_8));
-                    stream.flush();
-                    call.resolve();
-                } catch (IOException e) {
-                    call.reject("Could not send. " + e.getMessage());
-                }
+                if (sent) call.resolve();
+                else call.reject("Not connected.");
             }
         );
     }
@@ -401,20 +455,14 @@ public class BluetoothLinkPlugin extends Plugin {
         call.resolve();
     }
 
-    private synchronized void closeLink() {
-        if (serverSocket != null) {
+    private void closeLink() {
+        closeServer();
+        for (Peer p : peers.values()) {
             try {
-                serverSocket.close();
+                p.socket.close();
             } catch (IOException ignored) {}
-            serverSocket = null;
         }
-        if (socket != null) {
-            try {
-                socket.close();
-            } catch (IOException ignored) {}
-            socket = null;
-        }
-        out = null;
+        peers.clear();
     }
 
     @Override

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="Anchor, Tank of Azure Vanguard">
+<defs><radialGradient id="bg" cx=".5" cy=".3" r=".85"><stop offset="0" stop-color="#a1c4fb"/><stop offset="1" stop-color="#1a4487"/></radialGradient></defs>
+<rect width="256" height="256" fill="url(#bg)"/>
+<path d="M128 118L348.0 118.0L346.1 146.7ZM128 118L318.5 228.0L302.5 251.9ZM128 118L238.0 308.5L212.2 321.3ZM128 118L128.0 338.0L99.3 336.1ZM128 118L18.0 308.5L-5.9 292.5ZM128 118L-62.5 228.0L-75.3 202.2ZM128 118L-92.0 118.0L-90.1 89.3ZM128 118L-62.5 8.0L-46.5 -15.9ZM128 118L18.0 -72.5L43.8 -85.3ZM128 118L128.0 -102.0L156.7 -100.1ZM128 118L238.0 -72.5L261.9 -56.5ZM128 118L318.5 8.0L331.3 33.8Z" fill="#fff" opacity=".12"/>
+<path d="M-6 256C-6 200 36 184 128 184C220 184 262 200 262 256Z" fill="#2f7bf5" stroke="#1d1233" stroke-width="5" stroke-linejoin="round"/>
+<path d="M24 256C30 222 70 204 128 204" fill="none" stroke="#82b0f9" stroke-width="5" stroke-linecap="round" opacity=".7"/>
+<path d="M96 188 L128 222 L160 188" fill="#8be9ff" stroke="#1d1233" stroke-width="5" stroke-linejoin="round"/>
+<path d="M110 210h36v20c0 14-10 22-18 26-8-4-18-12-18-26z" fill="#8be9ff" stroke="#1d1233" stroke-width="4" stroke-linejoin="round"/>
+<rect x="106" y="156" width="44" height="40" rx="14" fill="#d6b694" stroke="#1d1233" stroke-width="5"/>
+<circle cx="76" cy="124" r="11" fill="#f3cfa8" stroke="#1d1233" stroke-width="5"/><circle cx="180" cy="124" r="11" fill="#f3cfa8" stroke="#1d1233" stroke-width="5"/>
+<ellipse cx="128" cy="118" rx="54" ry="52" fill="#f3cfa8" stroke="#1d1233" stroke-width="5"/>
+<path d="M76 104C74 64 100 56 128 56C156 56 182 64 180 104C166 92 90 92 76 104Z" fill="#2b1a14" stroke="#1d1233" stroke-width="5" stroke-linejoin="round"/>
+<ellipse cx="108" cy="120" rx="11" ry="10" fill="#fff" stroke="#1d1233" stroke-width="4"/><circle cx="110" cy="121" r="5.5" fill="#1d1233"/><circle cx="112" cy="119" r="1.8" fill="#fff"/>
+<ellipse cx="148" cy="120" rx="11" ry="10" fill="#fff" stroke="#1d1233" stroke-width="4"/><circle cx="150" cy="121" r="5.5" fill="#1d1233"/><circle cx="152" cy="119" r="1.8" fill="#fff"/>
+<path d="M94 102L120 106M162 102L136 106" stroke="#1d1233" stroke-width="6" stroke-linecap="round"/>
+<path d="M72 96H184" stroke="#1d1233" stroke-width="16" stroke-linecap="round"/><path d="M72 96H184" stroke="#8be9ff" stroke-width="9" stroke-linecap="round"/>
+<path d="M124 134Q128 140 132 134" fill="none" stroke="#9e876d" stroke-width="4" stroke-linecap="round"/>
+<path d="M108 154Q128 164 148 154" fill="none" stroke="#1d1233" stroke-width="5" stroke-linecap="round"/>
+</svg>

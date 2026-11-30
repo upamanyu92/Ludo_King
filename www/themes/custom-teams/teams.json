@@ -1,0 +1,426 @@
+{
+  "version": 1,
+  "packName": "Custom Hero Teams",
+  "teams": [
+    {
+      "teamId": "red",
+      "teamName": "Crimson Guard",
+      "primaryColor": "#e5384f",
+      "accentColor": "#ffd166",
+      "teamLogo": "avatars/logo-red.svg",
+      "members": [
+        {
+          "id": "red-1",
+          "name": "Captain Blaze",
+          "role": "Leader",
+          "avatar": "avatars/red-1.svg",
+          "lines": {
+            "rollSix": [
+              "Blaze it up!",
+              "Six! Fall in!"
+            ],
+            "capture": [
+              "Stand down!",
+              "Guard breaks through!"
+            ],
+            "captured": [
+              "Regroup!",
+              "Not on my watch..."
+            ],
+            "home": [
+              "Mission complete!",
+              "Guard secured!"
+            ]
+          }
+        },
+        {
+          "id": "red-2",
+          "name": "Bulwark",
+          "role": "Tank",
+          "avatar": "avatars/red-2.svg",
+          "lines": {
+            "rollSix": [
+              "Full steam!",
+              "Six, no sweat."
+            ],
+            "capture": [
+              "Wall of red!",
+              "Bonk!"
+            ],
+            "captured": [
+              "I felt that.",
+              "Dented..."
+            ],
+            "home": [
+              "Safe behind the wall!",
+              "Home sweet home!"
+            ]
+          }
+        },
+        {
+          "id": "red-3",
+          "name": "Scarlet Dash",
+          "role": "Striker",
+          "avatar": "avatars/red-3.svg",
+          "lines": {
+            "rollSix": [
+              "Too fast!",
+              "Six! Catch me!"
+            ],
+            "capture": [
+              "Gotcha!",
+              "Zip, zap!"
+            ],
+            "captured": [
+              "Slowed down!",
+              "Ow, my pride!"
+            ],
+            "home": [
+              "First one back!",
+              "Dash complete!"
+            ]
+          }
+        },
+        {
+          "id": "red-4",
+          "name": "Circuit",
+          "role": "Tech",
+          "avatar": "avatars/red-4.svg",
+          "lines": {
+            "rollSix": [
+              "Lucky number detected.",
+              "Six confirmed."
+            ],
+            "capture": [
+              "Target erased.",
+              "System override!"
+            ],
+            "captured": [
+              "Rebooting...",
+              "Glitch!"
+            ],
+            "home": [
+              "Upload complete.",
+              "Docked."
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "teamId": "blue",
+      "teamName": "Azure Vanguard",
+      "primaryColor": "#2f7bf5",
+      "accentColor": "#8be9ff",
+      "teamLogo": "avatars/logo-blue.svg",
+      "members": [
+        {
+          "id": "blue-1",
+          "name": "Admiral Tide",
+          "role": "Leader",
+          "avatar": "avatars/blue-1.svg",
+          "lines": {
+            "rollSix": [
+              "The tide turns!",
+              "Six! Full sail!"
+            ],
+            "capture": [
+              "Overboard!",
+              "Wave goodbye!"
+            ],
+            "captured": [
+              "Man overboard!",
+              "We will return."
+            ],
+            "home": [
+              "Harbour reached!",
+              "Fleet is home!"
+            ]
+          }
+        },
+        {
+          "id": "blue-2",
+          "name": "Anchor",
+          "role": "Tank",
+          "avatar": "avatars/blue-2.svg",
+          "lines": {
+            "rollSix": [
+              "Heavy luck!",
+              "Six, steady."
+            ],
+            "capture": [
+              "Dropped anchor!",
+              "Splash!"
+            ],
+            "captured": [
+              "Sinking...",
+              "Cracked the hull."
+            ],
+            "home": [
+              "Anchored at last.",
+              "Solid landing."
+            ]
+          }
+        },
+        {
+          "id": "blue-3",
+          "name": "Riptide",
+          "role": "Striker",
+          "avatar": "avatars/blue-3.svg",
+          "lines": {
+            "rollSix": [
+              "Surging ahead!",
+              "Six! Ride it!"
+            ],
+            "capture": [
+              "Swept away!",
+              "Cowabunga!"
+            ],
+            "captured": [
+              "Washed up...",
+              "Drained!"
+            ],
+            "home": [
+              "Shore break!",
+              "Surf is up, I am in!"
+            ]
+          }
+        },
+        {
+          "id": "blue-4",
+          "name": "Sonar",
+          "role": "Tech",
+          "avatar": "avatars/blue-4.svg",
+          "lines": {
+            "rollSix": [
+              "Ping! Six.",
+              "Signal strong."
+            ],
+            "capture": [
+              "Contact lost!",
+              "Pinged and gone."
+            ],
+            "captured": [
+              "Signal dropped...",
+              "Static!"
+            ],
+            "home": [
+              "Course locked in.",
+              "Transmission received."
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "teamId": "green",
+      "teamName": "Emerald Squad",
+      "primaryColor": "#2fb86a",
+      "accentColor": "#d6f56b",
+      "teamLogo": "avatars/logo-green.svg",
+      "members": [
+        {
+          "id": "green-1",
+          "name": "Warden Fern",
+          "role": "Leader",
+          "avatar": "avatars/green-1.svg",
+          "lines": {
+            "rollSix": [
+              "Nature approves!",
+              "Six! Grow!"
+            ],
+            "capture": [
+              "Rooted out!",
+              "Branch off!"
+            ],
+            "captured": [
+              "Uprooted!",
+              "The forest remembers."
+            ],
+            "home": [
+              "Back to the grove!",
+              "Canopy secured!"
+            ]
+          }
+        },
+        {
+          "id": "green-2",
+          "name": "Boulder",
+          "role": "Tank",
+          "avatar": "avatars/green-2.svg",
+          "lines": {
+            "rollSix": [
+              "Rolling six!",
+              "Rock steady."
+            ],
+            "capture": [
+              "Rockslide!",
+              "Crunch!"
+            ],
+            "captured": [
+              "Chipped...",
+              "Cracks show."
+            ],
+            "home": [
+              "Settled in.",
+              "Rock solid finish!"
+            ]
+          }
+        },
+        {
+          "id": "green-3",
+          "name": "Viper",
+          "role": "Striker",
+          "avatar": "avatars/green-3.svg",
+          "lines": {
+            "rollSix": [
+              "Sssix!",
+              "Strike fast!"
+            ],
+            "capture": [
+              "Sssnap!",
+              "Venom delivered!"
+            ],
+            "captured": [
+              "Shed my skin...",
+              "Hisss!"
+            ],
+            "home": [
+              "Slithered home.",
+              "Den reached!"
+            ]
+          }
+        },
+        {
+          "id": "green-4",
+          "name": "Patch",
+          "role": "Tech",
+          "avatar": "avatars/green-4.svg",
+          "lines": {
+            "rollSix": [
+              "Patch applied: six!",
+              "Bug-free six."
+            ],
+            "capture": [
+              "Deleted that bug.",
+              "Compiled and crushed!"
+            ],
+            "captured": [
+              "Crash detected.",
+              "Needs a patch..."
+            ],
+            "home": [
+              "Deployed!",
+              "Build passed."
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "teamId": "yellow",
+      "teamName": "Golden Strike",
+      "primaryColor": "#f5b82e",
+      "accentColor": "#5a3fd1",
+      "teamLogo": "avatars/logo-yellow.svg",
+      "members": [
+        {
+          "id": "yellow-1",
+          "name": "Marshal Gleam",
+          "role": "Leader",
+          "avatar": "avatars/yellow-1.svg",
+          "lines": {
+            "rollSix": [
+              "Shine bright!",
+              "Six! Onward!"
+            ],
+            "capture": [
+              "Out of the light!",
+              "Strike one!"
+            ],
+            "captured": [
+              "Dimmed...",
+              "We rise again."
+            ],
+            "home": [
+              "Gold standard!",
+              "Victory lap!"
+            ]
+          }
+        },
+        {
+          "id": "yellow-2",
+          "name": "Gong",
+          "role": "Tank",
+          "avatar": "avatars/yellow-2.svg",
+          "lines": {
+            "rollSix": [
+              "BONG! Six!",
+              "Big roll!"
+            ],
+            "capture": [
+              "Gong show!",
+              "Clang!"
+            ],
+            "captured": [
+              "Ringing ears...",
+              "Dong..."
+            ],
+            "home": [
+              "Resounding finish!",
+              "Home, bong."
+            ]
+          }
+        },
+        {
+          "id": "yellow-3",
+          "name": "Flare",
+          "role": "Striker",
+          "avatar": "avatars/yellow-3.svg",
+          "lines": {
+            "rollSix": [
+              "Spark of six!",
+              "Flare up!"
+            ],
+            "capture": [
+              "Scorched!",
+              "Flash and gone!"
+            ],
+            "captured": [
+              "Fizzled...",
+              "Burnt out!"
+            ],
+            "home": [
+              "Blazing home!",
+              "Landed in a flash."
+            ]
+          }
+        },
+        {
+          "id": "yellow-4",
+          "name": "Volt",
+          "role": "Tech",
+          "avatar": "avatars/yellow-4.svg",
+          "lines": {
+            "rollSix": [
+              "Charged six!",
+              "Power surge!"
+            ],
+            "capture": [
+              "Short circuit!",
+              "Zap!"
+            ],
+            "captured": [
+              "Power cut...",
+              "Blown fuse."
+            ],
+            "home": [
+              "Fully charged!",
+              "Grid connected."
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

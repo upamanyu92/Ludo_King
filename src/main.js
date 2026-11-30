@@ -6,9 +6,10 @@ import { Renderer } from './render.js';
 import { Sound } from './audio.js';
 import { Haptics } from './haptics.js';
 import { Dice } from './dice.js';
-import { UI } from './ui.js';
+import { UI, SEATS_FOR } from './ui.js';
 import { Game } from './game.js';
-import { getTheme, THEME_IDS } from './themes.js';
+import { getTheme, THEME_IDS, TEAM_IDS, setCustomPack, assignCustomTeams, customOrder } from './themes.js';
+import { loadPack } from './pack.js';
 import { Link, BluetoothTransport, TabTransport, isNativeApp } from './net.js';
 
 const canvas = document.getElementById('scene');
@@ -20,6 +21,7 @@ const app = {
   lastConfig: null,
 
   init() {
+    assignCustomTeams(this.settings.get('teams'));
     this.renderer = new Renderer(canvas);
     this.sound = new Sound(this.settings);
     this.haptics = new Haptics(this.settings);
@@ -34,6 +36,35 @@ const app = {
     this.bindInput();
     this.sound.setMusicWanted(true);
     this.ui.show('home');
+    this.loadCustomPack();
+  },
+
+  /** Pick up teams.json and the avatars (including a person's own PNG or WebP files). */
+  async loadCustomPack() {
+    try {
+      setCustomPack(await loadPack());
+    } catch (err) {
+      console.warn('Custom Hero Teams pack could not be loaded', err);
+      return;
+    }
+    this.ui.buildRealmPickers();
+    this.setTheme(this.settings.get('theme'));
+  },
+
+  /** Choose which team plays in each seat (Custom Hero Teams). */
+  applyTeams(order) {
+    assignCustomTeams(order);
+    this.settings.set('teams', customOrder());
+    this.setTheme(this.settings.get('theme'));
+  },
+
+  /** Setup screen: give this seat the next team, swapping with the seat that had it. */
+  cycleTeam(seat) {
+    const order = customOrder();
+    const next = TEAM_IDS[(TEAM_IDS.indexOf(order[seat]) + 1) % TEAM_IDS.length];
+    const other = order.indexOf(next);
+    [order[seat], order[other]] = [order[other], order[seat]];
+    this.applyTeams(order);
   },
 
   applySettings() {
@@ -94,6 +125,7 @@ const app = {
 
   resumeFrom(s) {
     if (!s || !s.state || !Array.isArray(s.seats) || s.state.phase !== 'roll') return;
+    if (s.teams) assignCustomTeams(s.teams);
     if (s.theme) this.setTheme(s.theme);
     this.startGame({ seats: s.seats.map((x) => ({ kind: x.kind })), level: s.level }, s.state);
   },
@@ -103,6 +135,7 @@ const app = {
       if (this.link.isHost) this.linkStart();
       return;
     }
+    if (this.link) this.dropLink();
     const seats = (this.lastConfig ? this.lastConfig.seats : this.ui.seatsFromSetup()).map((s) => ({ kind: s.kind === 'remote' ? 'cpu' : s.kind }));
     this.startGame({ seats, level: this.lastConfig ? this.lastConfig.level : this.settings.get('level') });
   },
@@ -159,16 +192,22 @@ const app = {
     this.link = link;
     const mine = () => this.link === link;
     const lobby = () => {
-      if (mine() && this.ui.screen !== 'game') this.ui.renderLink(role === 'host' ? 'lobby-host' : 'lobby-guest', { peer: link.peerName });
+      if (!mine() || this.ui.screen === 'game' || link.closed) return;
+      if (role === 'host') {
+        if (link.peers.size) this.ui.renderLink('lobby-host', { names: link.names() });
+        else this.ui.renderLink('hosting', { tab: kind === 'tab' });
+      } else {
+        this.ui.renderLink('lobby-guest', { host: link.peerName, names: link.names() });
+      }
     };
     link.on('open', () => {
       this.sound.play('link');
       this.haptics.fire('link');
       lobby();
     });
-    link.on('hello', lobby);
-    link.on('start', () => {
-      if (mine() && !link.isHost) this.startLinkGame(link);
+    link.on('roster', lobby);
+    link.on('start', (info) => {
+      if (mine() && !link.isHost) this.startLinkGame(link, info);
     });
     link.on('close', (reason) => {
       if (!mine()) return;
@@ -227,21 +266,45 @@ const app = {
     }
   },
 
-  /** Host only: tell the guest to begin, then begin. */
+  /** Host only: seat everyone who has joined, tell them to begin, then begin. */
   linkStart() {
     const link = this.link;
     if (!link || !link.open || !link.isHost) return;
-    link.send('start', {});
-    this.startLinkGame(link);
+    const peers = link.peerList();
+    if (!peers.length) return;
+    link.transport.stopHosting();
+    const used = SEATS_FOR[peers.length + 1];
+    const names = [null, null, null, null];
+    names[used[0]] = link.name;
+    peers.forEach((p, i) => (names[used[i + 1]] = p.name));
+    peers.forEach((p, i) => {
+      // Only team ids and seat numbers travel; every phone draws the pictures itself.
+      link.send('start', { seat: used[i + 1], used, names, theme: this.settings.get('theme'), teams: customOrder() }, p.id);
+    });
+    this.startLinkGame(link, { seat: used[0], used, names, peers });
   },
 
-  startLinkGame(link) {
+  /** Begin a linked game. The host passes what it worked out; a guest passes the host's message. */
+  startLinkGame(link, info) {
     if (this.game) this.game.stop();
     link.reset();
-    const host = link.isHost;
-    const seats = [{ kind: host ? 'human' : 'remote' }, { kind: null }, { kind: host ? 'remote' : 'human' }, { kind: null }];
-    // The guest's board is turned half way round so its own corner is nearest.
-    this.startGame({ seats, level: 'normal', link, local: host ? 0 : 2 }, null, host ? 0 : 2);
+    const used = Array.isArray(info.used) ? info.used.filter((n) => n >= 0 && n < 4) : [];
+    const local = Number.isInteger(info.seat) && used.includes(info.seat) ? info.seat : used[0];
+    const seats = [0, 1, 2, 3].map((seat) => {
+      if (!used.includes(seat)) return { kind: null };
+      const name = info.names && info.names[seat] ? String(info.names[seat]).slice(0, 18) : '';
+      if (seat === local) return { kind: 'human', name };
+      const peer = info.peers ? info.peers[used.indexOf(seat) - 1] : null;
+      return { kind: 'remote', name, peer: peer ? peer.id : undefined };
+    });
+    if (!link.isHost && info.theme === 'custom') {
+      // the host plays Custom Hero Teams: use the same teams in the same seats
+      assignCustomTeams(info.teams);
+      this.settings.set('teams', customOrder());
+      this.setTheme('custom');
+    }
+    // Each board is turned so that the player's own corner is nearest.
+    this.startGame({ seats, level: 'normal', link, local }, null, (4 - local) % 4);
   },
 
   onLinkLost(game, reason) {
@@ -313,7 +376,7 @@ const app = {
   snapshot() {
     const g = this.game;
     if (!g || g.link || g.state.phase !== 'roll') return {};
-    return { save: { seats: g.seats, level: g.level, state: g.state, theme: this.settings.get('theme') } };
+    return { save: { seats: g.seats, level: g.level, state: g.state, theme: this.settings.get('theme'), teams: customOrder() } };
   },
 };
 

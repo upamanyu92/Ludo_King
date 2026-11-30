@@ -1,7 +1,7 @@
 // Everything in the DOM: screens, player plates, setup, settings, sheets and
 // the Bluetooth lobby. Drawing on the canvas belongs to the renderer.
 
-import { THEMES, THEME_IDS, getTheme } from './themes.js';
+import { THEMES, THEME_IDS, TEAM_IDS, getTheme, customOrder } from './themes.js';
 import { HOME_POS } from './board.js';
 import { clamp } from './util.js';
 
@@ -121,6 +121,7 @@ export class UI {
   buildRealmPickers() {
     for (const id of ['realm-strip', 'setup-realms', 'set-realms']) {
       const box = $(id);
+      box.textContent = '';
       for (const tid of THEME_IDS) {
         const th = THEMES[tid];
         const dots = el('span', { class: 'dots', 'aria-hidden': 'true' });
@@ -195,9 +196,27 @@ export class UI {
       const on = order >= 0;
       const human = on && order < humans;
       const role = !on ? 'Not playing' : human ? (humans === 1 ? 'You' : `Player ${order + 1}`) : 'Computer';
-      const face = el('canvas', { class: 'face', style: `--team:${theme.teams[seat].shades.light}`, 'aria-hidden': 'true' });
-      list.append(el('li', { class: 'seat' + (on ? '' : ' off') }, face,
-        el('span', { class: 'who' }, el('span', { class: 'name', text: theme.teams[seat].name }), el('span', { class: 'role', text: role }))));
+      const team = theme.teams[seat];
+      const face = el('canvas', { class: 'face', style: `--team:${team.shades.light}`, 'aria-hidden': 'true' });
+      const who = el('span', { class: 'who' }, el('span', { class: 'name', text: team.name }), el('span', { class: 'role', text: role }));
+      if (!team.custom) {
+        list.append(el('li', { class: 'seat' + (on ? '' : ' off') }, face, who));
+      } else {
+        // Custom Hero Teams: show the four heroes of the team and let a player pick another team
+        const roster = el('span', { class: 'roster', 'aria-label': `${team.name} team: ${team.members.map((m) => m.name).join(', ')}` });
+        for (const m of team.members) {
+          roster.append(m.img ? el('img', { class: 'mini', src: m.img.src, alt: '', title: `${m.name}, ${m.role}`, style: `--team:${team.color}` })
+            : el('i', { class: 'mini', title: m.name, text: m.name[0], style: `--team:${team.color}` }));
+        }
+        const swap = on ? el('button', {
+          class: 'swap', type: 'button', text: 'Change team', 'aria-label': `Change the team for ${role}`,
+          onclick: () => {
+            this.app.tapFeedback();
+            this.app.cycleTeam(seat);
+          },
+        }) : null;
+        list.append(el('li', { class: 'seat custom' + (on ? '' : ' off') }, face, who, roster, swap));
+      }
       if (this.screen === 'setup') renderer.addPortrait(face, seat, 'setup');
     }
   }
@@ -231,7 +250,7 @@ export class UI {
     const rank = game.state.ranking.indexOf(seat);
     if (rank >= 0) return `Finished ${ORDINAL[rank]}`;
     if (s.kind === 'cpu') return 'Computer';
-    if (s.kind === 'remote') return 'Friend';
+    if (s.kind === 'remote') return s.name || 'Friend';
     if (game.isYou(seat)) return 'You';
     const order = game.seats.filter((x, i) => x.kind === 'human' && i <= seat).length;
     return `Player ${order}`;
@@ -307,7 +326,7 @@ export class UI {
       const face = el('canvas', { class: 'face', style: `--team:${team.shades.light}`, 'aria-hidden': 'true' });
       faces.push([face, seat, i]);
       const s = game.seats[seat];
-      const role = s.kind === 'cpu' ? 'Computer' : s.kind === 'remote' ? 'Friend' : game.isYou(seat) ? 'You' : 'Player';
+      const role = s.kind === 'cpu' ? 'Computer' : s.kind === 'remote' ? s.name || 'Friend' : game.isYou(seat) ? 'You' : 'Player';
       list.append(el('li', {}, el('span', { class: 'rank', text: ORDINAL[i] }), face,
         el('span', { class: 'name', text: team.name }), el('span', { class: 'role', text: role })));
     });
@@ -397,44 +416,59 @@ export class UI {
     const hint = (text) => el('p', { class: 'hint', text });
     const btn = (text, onclick, cls = 'btn', id) => el('button', { class: cls, type: 'button', text, onclick, id });
 
+    const roster = (names, theme) => {
+      const used = SEATS_FOR[clamp(names.length, 2, 4)] || [];
+      const list = el('ul', { class: 'devices roster-list', id: 'lobby-roster' });
+      names.forEach((n, i) => {
+        const team = theme && used[i] !== undefined ? theme.teams[used[i]] : null;
+        list.append(el('li', { class: 'lobby-seat', style: team ? `--team:${team.color}` : '' },
+          el('span', { class: 'swatch', 'aria-hidden': 'true' }), el('span', { class: 'who' }, n || 'Player', team ? el('small', { text: team.name }) : null)));
+      });
+      return list;
+    };
+
     if (view === 'menu') {
       const name = el('input', { type: 'text', id: 'link-name', maxlength: '14', placeholder: 'Your name', value: app.settings.get('name') || '', autocomplete: 'off' });
       name.addEventListener('input', () => app.settings.set('name', name.value.trim()));
       body.append(
-        hint('Two phones, one board. Turn Bluetooth on and open Ludo Realms on both phones. One of you hosts and the other joins.'),
-        el('label', { for: 'link-name', class: 'hint', text: 'Name shown to your friend' }), name,
+        hint('Up to four phones, one board. Turn Bluetooth on and open Ludo Realms on every phone. One of you hosts and up to three friends join.'),
+        el('label', { for: 'link-name', class: 'hint', text: 'Name shown to your friends' }), name,
         el('div', { class: 'pair' },
           btn('Host a game', () => app.linkOpen('host', 'bluetooth'), 'btn primary', 'btn-link-host'),
           btn('Join a game', () => app.linkOpen('guest', 'bluetooth'), 'btn', 'btn-link-join')));
     } else if (view === 'web') {
       body.append(
-        hint('Bluetooth play needs the Android app. A web browser cannot open a Bluetooth connection between two phones.'),
-        hint('Build the app from the android folder of the project, or download the APK that the project builds on GitHub. Then pick Bluetooth duel on both phones.'),
-        hint('You can try the same two-player link here between two tabs of this browser: host in one tab and join from the other.'),
+        hint('Bluetooth play needs the Android app. A web browser cannot open a Bluetooth connection between phones.'),
+        hint('Build the app from the android folder of the project, or download the APK that the project builds on GitHub. Then choose Bluetooth game on every phone.'),
+        hint('You can try the same group link here between up to four tabs of this browser: host in one tab and join from the others.'),
         el('div', { class: 'pair' },
           btn('Host in this tab', () => app.linkOpen('host', 'tab'), 'btn', 'btn-tab-host'),
           btn('Join from this tab', () => app.linkOpen('guest', 'tab'), 'btn', 'btn-tab-join')));
     } else if (view === 'hosting') {
-      body.append(wait('Waiting for your friend to join.'),
-        hint(data.tab ? 'Open this page in another tab and choose Join from this tab.' : 'Your phone is visible to nearby phones for two minutes. Ask your friend to choose Join a game.'),
+      body.append(wait('Waiting for friends to join.'),
+        hint(data.tab ? 'Open this page in up to three more tabs and choose Join from this tab.' : 'Your phone is visible to nearby phones for two minutes. Ask your friends to choose Join a game.'),
         btn('Cancel', () => app.linkCancel(true)));
     } else if (view === 'joining') {
       const list = el('ul', { class: 'devices', id: 'device-list' });
       this.deviceList = list;
       this.deviceSeen = new Set();
-      body.append(hint('Pick your friend\'s phone. Phones you have paired with before are listed first.'), list,
+      body.append(hint('Pick the host\'s phone. Phones you have paired with before are listed first.'), list,
         el('p', { class: 'waiting', id: 'scan-wait' }, el('span', { class: 'spinner', 'aria-hidden': 'true' }), el('span', { text: 'Looking for nearby phones.' })),
         el('div', { class: 'pair' }, btn('Search again', () => app.linkScan(), 'btn', 'btn-scan'), btn('Cancel', () => app.linkCancel(true))));
       for (const d of data.devices || []) this.addDevice(d, true);
     } else if (view === 'connecting') {
       body.append(wait(`Connecting to ${data.peer}.`), btn('Cancel', () => app.linkCancel(true)));
     } else if (view === 'lobby-host') {
-      body.append(el('p', { class: 'waiting' }, el('span', { text: `Connected to ${data.peer}. You play ${app.renderer.theme.teams[0].name}.` })),
-        btn('Start the duel', () => app.linkStart(), 'btn primary big', 'btn-link-start'),
+      const names = data.names || [];
+      const room = names.length < 4;
+      body.append(hint(`${names.length} of 4 players are here.${room ? ' Up to ' + (4 - names.length) + ' more can still join, or start now.' : ' The table is full.'}`),
+        roster(names, app.renderer.theme),
+        btn('Start the game', () => app.linkStart(), 'btn primary big', 'btn-link-start'),
         btn('Disconnect', () => app.linkCancel(true)));
     } else if (view === 'lobby-guest') {
-      body.append(wait(`Connected to ${data.peer}. Waiting for them to start.`),
-        hint(`You play ${app.renderer.theme.teams[2].name}. Each phone can use its own realm.`),
+      const names = data.names && data.names.length ? data.names : [data.host, app.settings.get('name') || 'You'];
+      body.append(wait(`Connected to ${data.host}. Waiting for them to start.`),
+        roster(names, null),
         btn('Disconnect', () => app.linkCancel(true)));
     } else if (view === 'error') {
       body.append(el('p', { class: 'waiting' }, el('span', { text: data.message || 'Something went wrong.' })),

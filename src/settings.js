@@ -21,6 +21,7 @@ export const DEFAULTS = {
   autoMove: true,
   speed: 'normal', // 'normal' | 'fast'
   theme: 'space',
+  teams: null, // Custom Hero Teams: team id in each seat
   level: 'normal',
   players: 4,
   cpus: 3,
