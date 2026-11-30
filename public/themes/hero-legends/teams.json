@@ -14,6 +14,7 @@
           "name": "Arc Marshal",
           "role": "Leader / Tech",
           "power": "blast",
+          "move": "fly",
           "avatar": "avatars/red-1.svg",
           "lines": {
             "rollSix": [
@@ -39,6 +40,7 @@
           "name": "Bastion Prime",
           "role": "Tactician / Shield",
           "power": "shock",
+          "move": "run",
           "avatar": "avatars/red-2.svg",
           "lines": {
             "rollSix": [
@@ -64,6 +66,7 @@
           "name": "Stormhammer",
           "role": "Heavy / Lightning",
           "power": "lightning",
+          "move": "fly",
           "avatar": "avatars/red-3.svg",
           "lines": {
             "rollSix": [
@@ -89,6 +92,7 @@
           "name": "Gargantus",
           "role": "Tank / Smash",
           "power": "shock",
+          "move": "run",
           "avatar": "avatars/red-4.svg",
           "lines": {
             "rollSix": [
@@ -123,6 +127,7 @@
           "name": "Razorback",
           "role": "Striker / Claws",
           "power": "slash",
+          "move": "run",
           "avatar": "avatars/blue-1.svg",
           "lines": {
             "rollSix": [
@@ -148,6 +153,7 @@
           "name": "Captain Visor",
           "role": "Leader / Optic Blast",
           "power": "blast",
+          "move": "run",
           "avatar": "avatars/blue-2.svg",
           "lines": {
             "rollSix": [
@@ -173,6 +179,7 @@
           "name": "Gale Queen",
           "role": "Elemental / Lightning",
           "power": "lightning",
+          "move": "fly",
           "avatar": "avatars/blue-3.svg",
           "lines": {
             "rollSix": [
@@ -198,6 +205,7 @@
           "name": "Psyra",
           "role": "Telekinetic / Firebird",
           "power": "psychic",
+          "move": "fly",
           "avatar": "avatars/blue-4.svg",
           "lines": {
             "rollSix": [
@@ -232,6 +240,7 @@
           "name": "Cosmo Rogue",
           "role": "Leader / Blasters",
           "power": "blast",
+          "move": "fly",
           "avatar": "avatars/green-1.svg",
           "lines": {
             "rollSix": [
@@ -257,6 +266,7 @@
           "name": "Sable Edge",
           "role": "Striker / Blade",
           "power": "slash",
+          "move": "run",
           "avatar": "avatars/green-2.svg",
           "lines": {
             "rollSix": [
@@ -282,6 +292,7 @@
           "name": "Timberon",
           "role": "Tank / Roots",
           "power": "roots",
+          "move": "run",
           "avatar": "avatars/green-3.svg",
           "lines": {
             "rollSix": [
@@ -307,6 +318,7 @@
           "name": "Fuse",
           "role": "Tech / Explosives",
           "power": "blast",
+          "move": "fly",
           "avatar": "avatars/green-4.svg",
           "lines": {
             "rollSix": [
@@ -341,6 +353,7 @@
           "name": "Silkrunner",
           "role": "Agile / Webs",
           "power": "web",
+          "move": "run",
           "avatar": "avatars/yellow-1.svg",
           "lines": {
             "rollSix": [
@@ -366,6 +379,7 @@
           "name": "Nightstitch",
           "role": "Stealth / Venom Strike",
           "power": "venom",
+          "move": "run",
           "avatar": "avatars/yellow-2.svg",
           "lines": {
             "rollSix": [
@@ -391,6 +405,7 @@
           "name": "Cinder Kid",
           "role": "Striker / Flame",
           "power": "flame",
+          "move": "fly",
           "avatar": "avatars/yellow-3.svg",
           "lines": {
             "rollSix": [
@@ -416,6 +431,7 @@
           "name": "Rockjaw",
           "role": "Tank / Clobber",
           "power": "shock",
+          "move": "run",
           "avatar": "avatars/yellow-4.svg",
           "lines": {
             "rollSix": [

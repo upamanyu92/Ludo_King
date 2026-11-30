@@ -51,6 +51,14 @@ const TEAMS = [
   ] },
 ];
 
+// how each hero hurries on a 6 (walk is used for the rest): run, fly or swim
+const MOVES = {
+  'Arc Marshal': 'fly', 'Bastion Prime': 'run', Stormhammer: 'fly', Gargantus: 'run',
+  Razorback: 'run', 'Captain Visor': 'run', 'Gale Queen': 'fly', Psyra: 'fly',
+  'Cosmo Rogue': 'fly', 'Sable Edge': 'run', Timberon: 'run', Fuse: 'fly',
+  Silkrunner: 'run', Nightstitch: 'run', 'Cinder Kid': 'fly', Rockjaw: 'run',
+};
+
 const mix = (a, b, t) => {
   const p = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
   const x = p(a), y = p(b);
@@ -236,7 +244,7 @@ const json = {
   teams: TEAMS.map((t) => ({
     teamId: t.teamId, teamName: t.teamName, primaryColor: t.primaryColor, accentColor: t.accentColor, teamLogo: `avatars/logo-${t.teamId}.svg`,
     members: t.members.map(([name, role, power, , , , lines], i) => ({
-      id: `${t.teamId}-${i + 1}`, name, role, power, avatar: `avatars/${t.teamId}-${i + 1}.svg`,
+      id: `${t.teamId}-${i + 1}`, name, role, power, move: MOVES[name], avatar: `avatars/${t.teamId}-${i + 1}.svg`,
       lines: { rollSix: lines.six, capture: lines.capture, captured: lines.captured, home: lines.home },
     })),
   })),

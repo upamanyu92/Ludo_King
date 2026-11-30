@@ -180,6 +180,21 @@ Timberon!" with both portraits.
 `node tools/gen-pack.mjs` rewrites the Custom Hero Teams placeholder SVGs. Add
 `--json` only if you want it to overwrite `teams.json` too.
 
+## Movement and dancing
+
+Every token is drawn with a faux 3D pose on the canvas (lean, stride squash,
+perspective scale, turning to face where it goes, light-from-above shading).
+It is not a real 3D engine.
+
+- Dice 1: slow walk. Dice 2 to 5: walk, a little faster each number.
+- Dice 6 (and leaving the yard): the character's fast mode, run, fly or swim.
+- Reaching the safe house: a full dance, then a gentle one while it stays there.
+
+The fast mode of the sixteen drawn characters is the `ABILITY` map in
+`src/gait.js`. A hero in a pack can set `"move": "run" | "fly" | "swim"` in
+`teams.json`; without it the move follows the hero's `power`. On the
+low graphics setting the shading pass is skipped.
+
 ## Vibration support
 
 | Where | Works |
@@ -203,6 +218,7 @@ src/
   characters.js  the sixteen characters, drawn with canvas paths
   boardart.js    paints the board for a realm
   backdrop.js    animated scenery
+  gait.js        how a token moves: walk, run, fly, swim, and the home dance
   render.js      frame loop, tokens, animations, cameo, speech bubbles
   fx.js          particles, rings, lines and bolts, flashes, confetti, effect words
   audio.js       synthesised sound effects and music

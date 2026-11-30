@@ -368,7 +368,7 @@ export class Game {
         await renderer.playWalk(e.seat, e.k, e.from, e.to, (i) => {
           sound.play('hop', i - 1);
           haptics.fire('hop');
-        });
+        }, e.dice);
       } else if (e.type === 'capture') {
         const hitMe = e.victims.some((v) => this.seats[v.seat].kind === 'human') && this.seats[e.seat].kind !== 'human';
         this.quip(e.seat, e.k, 'capture', 0.9);

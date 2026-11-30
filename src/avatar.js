@@ -131,6 +131,55 @@ function badge(ctx, member, shades, accent, a, glowOn) {
 }
 
 /**
+ * What a portrait grows while it travels: flapping wings when it flies, fins
+ * and a tail when it swims. Drawn behind the badge.
+ */
+function limbs(ctx, a, accent, shades) {
+  const k = Math.min(1, a.moveAmt || 0);
+  if (k < 0.02) return;
+  const t = a.t * (a.mode === 'fly' ? 14 : 7) + a.phase;
+  const flap = Math.sin(t);
+  ctx.save();
+  ctx.translate(0, -0.62);
+  ctx.globalAlpha = k;
+  for (const side of [-1, 1]) {
+    ctx.save();
+    ctx.scale(side, 1);
+    if (a.mode === 'fly') {
+      ctx.translate(0.46, -0.05);
+      ctx.rotate(-0.5 + flap * 0.55);
+      ctx.beginPath();
+      ctx.ellipse(0.3, 0, 0.36, 0.14, 0, 0, TAU);
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+      ctx.lineWidth = 0.04;
+      ctx.strokeStyle = INK;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.ellipse(0.28, 0.02, 0.24, 0.07, 0, 0, TAU);
+      ctx.fillStyle = accent;
+      ctx.globalAlpha = k * 0.55;
+      ctx.fill();
+    } else {
+      ctx.translate(0.52, 0.12);
+      ctx.rotate(0.5 + flap * 0.3);
+      ctx.beginPath();
+      ctx.moveTo(0, -0.1);
+      ctx.quadraticCurveTo(0.3, -0.05, 0.28, 0.2);
+      ctx.quadraticCurveTo(0.1, 0.12, 0, 0.1);
+      ctx.closePath();
+      ctx.fillStyle = shades.light;
+      ctx.fill();
+      ctx.lineWidth = 0.04;
+      ctx.strokeStyle = INK;
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+/**
  * Draw a character like drawCharacter() does: feet at (x, y), `size` pixels
  * per unit. `team` is a custom team, `k` the member index (0 to 3).
  */
@@ -140,6 +189,7 @@ export function drawAvatar(ctx, team, k, x, y, size, anim, shades, glow = true) 
   ctx.scale(size, size);
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
+  if (anim.mode === 'fly' || anim.mode === 'swim') limbs(ctx, anim, team.accent || shades.light, shades);
   badge(ctx, team.members[k], shades, team.accent || shades.light, anim, glow);
   ctx.restore();
 }

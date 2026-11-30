@@ -20,6 +20,8 @@ export const isPackId = (id) => Object.prototype.hasOwnProperty.call(PACKS, id);
 /** What a hero does to the one it captures. Drives the capture effect, sound and vibration. */
 export const POWERS = ['blast', 'lightning', 'flame', 'web', 'slash', 'roots', 'psychic', 'venom', 'shock'];
 const POWER_DEFAULTS = ['blast', 'slash', 'lightning', 'shock'];
+/** How a hero hurries on a 6: run, fly or swim. Left out, it follows from the power (see gait.js). */
+export const FAST_MOVES = ['run', 'fly', 'swim'];
 /** Which seat each team colour sits in on the board (clockwise from the corner at the bottom left). */
 export const TEAM_SEAT_ORDER = ['red', 'green', 'yellow', 'blue'];
 export const ROLE_DEFAULTS = ['Leader', 'Tank', 'Striker', 'Tech'];
@@ -84,6 +86,7 @@ export function normalizePack(raw, fallback = null, defaultName = 'Custom Hero T
         role: text(m.role, bm ? bm.role : ROLE_DEFAULTS[i], 16),
         avatar: text(m.avatar, bm ? bm.avatar : `avatars/${teamId}-${i + 1}.svg`, 120),
         power: POWERS.includes(m.power) ? m.power : bm ? bm.power : POWER_DEFAULTS[i],
+        move: FAST_MOVES.includes(m.move) ? m.move : bm ? bm.move : null,
         lines,
         img: null,
       });

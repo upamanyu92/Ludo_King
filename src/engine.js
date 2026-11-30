@@ -119,8 +119,8 @@ export function roll(state, value) {
  * Move token `k` of the current player by the rolled value.
  * Returns { events, again }. Events describe what happened, in order, so the
  * renderer can animate it:
- *   { type: 'exit',    seat, k }
- *   { type: 'walk',    seat, k, from, to }
+ *   { type: 'exit',    seat, k, dice }
+ *   { type: 'walk',    seat, k, from, to, dice }
  *   { type: 'capture', seat, k, at, victims: [{ seat, k, from }] }
  *   { type: 'home',    seat, k }
  *   { type: 'finish',  seat, rank }
@@ -139,10 +139,10 @@ export function move(state, k) {
 
   if (from === YARD_POS) {
     to = 0;
-    events.push({ type: 'exit', seat, k });
+    events.push({ type: 'exit', seat, k, dice });
   } else {
     to = from + dice;
-    events.push({ type: 'walk', seat, k, from, to });
+    events.push({ type: 'walk', seat, k, from, to, dice });
   }
   state.tokens[seat][k] = to;
 

@@ -9,6 +9,7 @@ import { Backdrop } from './backdrop.js';
 import { Fx } from './fx.js';
 import { drawCharacter, drawPortrait, newAnim, tickAnim } from './characters.js';
 import { drawAvatar, drawAvatarPortrait } from './avatar.js';
+import { newGait, tierFor, fastModeOf, steer, travel, tickGait, poseOf } from './gait.js';
 import { TAU, clamp, lerp, ease, rgba, rand, roundRectPath } from './util.js';
 import { getTheme, UI_FONT_STACK } from './themes.js';
 
@@ -220,7 +221,7 @@ export class Renderer {
         this.tokens.push({
           seat, k, x, y, tx: x, ty: y, scale: YARD_SCALE, ts: YARD_SCALE,
           lift: 0, sqx: 1, sqy: 1, rot: 0, flap: 0, busy: false,
-          mood: 'idle', moodT: 0, anim: newAnim(), pos: YARD_POS,
+          mood: 'idle', moodT: 0, anim: newAnim(), pos: YARD_POS, gait: newGait(),
         });
       }
     }
@@ -363,6 +364,11 @@ export class Renderer {
     tk.flap = 1;
     const [x1, y1] = pointOf(this.cornerOf(seat), 0, k);
     const { x: x0, y: y0, scale: s0 } = tk;
+    // leaving the yard takes a 6, so it goes in the character's fast mode
+    const tier = tierFor(6, fastModeOf(this.theme.teams[seat], k));
+    steer(tk.gait, x1 - x0, y1 - y0);
+    travel(tk.gait, tier);
+    this.moveFx(tk, tier, 1);
     await this.tweens.add(0.36, (e, p) => {
       tk.x = lerp(x0, x1, e);
       tk.y = lerp(y0, y1, e);
@@ -372,6 +378,7 @@ export class Renderer {
       tk.sqx = 2 - tk.sqy;
     }, ease.inOut);
     tk.lift = 0;
+    travel(tk.gait, null);
     this.squash(tk, 0.26);
     this.dust(tk, 8);
     const [px, py] = this.toPx(tk.x, tk.y);
@@ -380,30 +387,86 @@ export class Renderer {
     tk.busy = false;
   }
 
-  async playWalk(seat, k, from, to, onStep) {
+  /**
+   * Walk a token along the track. The dice value sets the gait: a 1 is a slow
+   * walk, 2 to 5 walk faster each time, a 6 is the character's own fast mode
+   * (run, fly or swim). See gait.js.
+   */
+  async playWalk(seat, k, from, to, onStep, dice = 3) {
     const tk = this.tok(seat, k);
     const corner = this.cornerOf(seat);
+    const tier = tierFor(dice, fastModeOf(this.theme.teams[seat], k));
+    const g = tk.gait;
+    const n = Math.max(1, to - from);
     tk.busy = true;
+    travel(g, tier);
     for (let p = from + 1; p <= to; p++) {
       const [x1, y1] = pointOf(corner, p, k);
       const { x: x0, y: y0, scale: s0 } = tk;
       const s1 = p === HOME_POS ? HOME_SCALE : 1;
       const last = p === to;
-      tk.flap = 1;
-      await this.tweens.add(0.15, (e, q) => {
+      const i = p - from - 1;
+      steer(g, x1 - x0, y1 - y0);
+      tk.flap = tier.mode === 'walk' ? 0.4 + tier.speed * 0.5 : 1;
+      this.moveFx(tk, tier, i);
+      await this.tweens.add(tier.stepTime, (e, q) => {
         tk.x = lerp(x0, x1, e);
         tk.y = lerp(y0, y1, e);
         tk.scale = lerp(s0, s1, e);
-        tk.lift = Math.sin(q * Math.PI) * 0.55;
-        tk.sqy = 1 + Math.sin(q * Math.PI) * 0.1;
-        tk.sqx = 2 - tk.sqy;
+        if (tier.mode === 'fly') {
+          // climb over the first stretch, glide, come down on the last
+          const t = (i + q) / n;
+          const edge = clamp(Math.min(t, 1 - t) * 4, 0, 1);
+          tk.lift = 0.95 * edge * edge * (3 - 2 * edge);
+        } else if (tier.mode === 'swim') {
+          tk.lift = 0;
+        } else if (tier.mode === 'run') {
+          tk.lift = Math.sin(q * Math.PI) * 0.3;
+        } else {
+          tk.lift = Math.sin(q * Math.PI) * (0.55 - 0.22 * tier.speed);
+        }
       });
       tk.lift = 0;
-      this.squash(tk, last ? 0.26 : 0.13);
-      if (last) this.dust(tk, 6);
+      if (last) {
+        this.squash(tk, tier.mode === 'fly' ? 0.3 : 0.2);
+        this.dust(tk, tier.mode === 'swim' ? 3 : 6);
+      }
       if (onStep) onStep(p - from, last);
     }
+    travel(g, null);
     tk.busy = false;
+  }
+
+  /** The marks a gait leaves behind, once per cell: dust, wind, wake or bubbles. */
+  moveFx(tk, tier, i) {
+    if (this.quality !== 'high' && tier.mode === 'walk') return;
+    const cell = this.cell;
+    const [x, y] = this.toPx(tk.x, tk.y);
+    const g = tk.gait;
+    const sh = this.theme.teams[tk.seat].shades;
+    const bx = -g.tdx;
+    const by = -g.tdy; // behind the token
+    const feet = y + cell * 0.36;
+    const fast = tier.speed;
+    if (tier.mode === 'run') {
+      this.dust(tk, 3);
+      for (let j = 0; j < 3; j++) {
+        const o = (j - 1) * cell * 0.3;
+        this.fx.line([[x + bx * cell * 0.5 - by * o, y + by * cell * 0.5 + bx * o - cell * 0.2], [x + bx * cell * 1.6 - by * o, y + by * cell * 1.6 + bx * o - cell * 0.2]], { color: '#ffffff', core: '#ffffff', width: 2, life: 0.28, grow: 0.3, glow: false });
+      }
+    } else if (tier.mode === 'fly') {
+      const lift = cell * 0.6;
+      this.fx.burst(x, y - lift, { count: 5, colors: [sh.light, '#ffffff', sh.pale], speed: [20, 70], life: [0.3, 0.7], size: [3, 6], gravity: 0, drag: 2 });
+      for (let j = 0; j < 3; j++) {
+        const o = (j - 1) * cell * 0.34;
+        this.fx.line([[x + bx * cell * 0.4 - by * o, y - lift + by * cell * 0.4 + bx * o], [x + bx * cell * 1.9 - by * o, y - lift + by * cell * 1.9 + bx * o]], { color: sh.light, core: '#ffffff', width: 2.2, life: 0.32, grow: 0.3, glow: false });
+      }
+    } else if (tier.mode === 'swim') {
+      this.fx.ring(x, feet, { color: rgba('#bfefff', 0.9), r0: cell * 0.2, r1: cell * 1.1, life: 0.55, width: 3 });
+      this.fx.burst(x, feet - cell * 0.2, { count: 4, colors: ['#ffffff', '#bfefff'], speed: [10, 50], life: [0.5, 0.9], size: [2, 4.5], shape: 'bubble', gravity: -40 });
+    } else if (fast > 0.55 && i % 2 === 0) {
+      this.dust(tk, 2);
+    }
   }
 
   async flyToYard(seat, k) {
@@ -571,13 +634,14 @@ export class Renderer {
     this.fx.burst(px, py, { count: 14, colors: fxT.sparks, speed: [60, 260], life: [0.7, 1.3], size: [4, 8], shape: this.theme.id === 'pirate' ? 'coin' : 'star', gravity: 260, angle: -Math.PI / 2, spread: Math.PI });
     if (this.quality !== 'high') this.fx.word(px, py - cell * 1.2, fxT.home, { font: this.theme.font, size: Math.max(22, cell * 1.2), color: '#ffffff' });
     this.setMood(seat, 'cheer', 2);
+    // arriving in the safe house: a full dance, then a gentler one that keeps going
     tk.busy = true;
-    const hop = this.tweens.add(0.5, (e, p) => {
-      tk.lift = Math.abs(Math.sin(p * Math.PI * 2)) * 0.7;
-    });
+    const dance = this.quality === 'high' ? 2.4 : 1;
+    tk.gait.danceBoost = dance;
+    tk.gait.note = 0;
     const teamH = this.theme.teams[seat];
     const homeCameo = teamH.custom ? this.playCameo(seat, teamH.members[k].name, { k, sub: 'is home!' }) : this.playCameo(seat, fxT.home);
-    await Promise.all([hop, homeCameo]);
+    await Promise.all([this.tweens.wait(dance), homeCameo]);
     tk.lift = 0;
     tk.busy = false;
   }
@@ -814,15 +878,31 @@ export class Renderer {
       lift += Math.abs(Math.sin(this.time * 5 + tk.k)) * 0.16;
       grow = 1.12;
     }
+    // the gait pose: lean, stride squash, turning, dancing (see gait.js)
+    const G = tk.gait;
+    tickGait(G, dt, tk.pos === HOME_POS);
+    const pose = poseOf(G, this.time, !team.custom);
+    lift += pose.up * (u / cell);
     const feetY = y + cell * 0.36 * tk.scale;
     const py = feetY - lift * cell;
 
-    // shadow on the board
-    const sk = clamp(1 - lift * 0.22, 0.4, 1);
-    ctx.fillStyle = 'rgba(0,0,0,0.28)';
+    // shadow on the board: smaller and fainter the higher the token is
+    const sk = clamp(1 - lift * 0.22, 0.4, 1) * clamp(pose.shadow, 0.35, 1);
+    ctx.fillStyle = `rgba(0,0,0,${0.28 * clamp(1 - lift * 0.18, 0.5, 1)})`;
     ctx.beginPath();
     ctx.ellipse(x, feetY + u * 0.05, u * 0.42 * sk, u * 0.15 * sk, 0, 0, TAU);
     ctx.fill();
+    if (G.mode === 'swim' && G.amt > 0.05) {
+      // water under a swimmer
+      ctx.strokeStyle = `rgba(190,239,255,${0.7 * G.amt})`;
+      ctx.lineWidth = Math.max(1.5, u * 0.05);
+      for (let r = 0; r < 2; r++) {
+        const w = 0.5 + r * 0.22 + Math.sin(this.time * 6 + r) * 0.04;
+        ctx.beginPath();
+        ctx.ellipse(x, feetY + u * 0.05, u * w, u * w * 0.34, 0, 0, TAU);
+        ctx.stroke();
+      }
+    }
 
     if (movable && !tk.busy) {
       const pulse = 0.5 + Math.sin(this.time * 6) * 0.5;
@@ -843,17 +923,85 @@ export class Renderer {
 
     this.pedestal(ctx, x, py, u * grow, sh);
 
+    // a dancing token throws out the odd music note
+    if (G.dance > 0.3 && this.quality === 'high') {
+      G.note -= dt;
+      if (G.note <= 0) {
+        G.note = 0.55 + Math.random() * 0.5;
+        this.fx.word(x + (Math.random() - 0.5) * u * 0.8, py - u * 1.35, Math.random() < 0.5 ? '\u266a' : '\u266b', {
+          size: Math.max(14, u * 0.5), color: sh.light, life: 1, rise: u * 0.9, tilt: (Math.random() - 0.5) * 0.4, font: 'sans-serif',
+        });
+      }
+    }
+
     const a = tk.anim;
     tickAnim(a, this.time, dt);
-    a.mood = tk.mood;
-    a.flap = tk.flap;
-    ctx.save();
-    ctx.translate(x, py - u * 0.05);
-    ctx.rotate(tk.rot);
-    ctx.scale(tk.sqx * grow, tk.sqy * grow);
-    if (team.custom) drawAvatar(ctx, team, tk.k, 0, 0, u, a, sh, this.quality === 'high');
-    else drawCharacter(ctx, team.char, 0, 0, u, a, sh);
-    ctx.restore();
+    a.mood = G.dance > 0.3 ? 'cheer' : tk.mood;
+    a.flap = Math.max(tk.flap, G.mode === 'fly' ? G.amt : 0, G.dance > 0.3 ? 0.6 : 0);
+    a.mode = G.mode;
+    a.moveAmt = G.amt;
+
+    const body = (c) => {
+      c.rotate(tk.rot + pose.rot);
+      if (pose.skew) c.transform(1, 0, pose.skew, 1, 0, 0);
+      c.scale(tk.sqx * grow * pose.sx * pose.persp * pose.turn, tk.sqy * grow * pose.sy * pose.persp);
+      if (team.custom) drawAvatar(c, team, tk.k, 0, 0, u, a, sh, this.quality === 'high');
+      else drawCharacter(c, team.char, 0, 0, u, a, sh);
+    };
+    const ay = py - u * 0.05;
+    if (this.quality === 'high' && u > 8) {
+      this.drawShaded(ctx, x, ay, u, body);
+    } else {
+      ctx.save();
+      ctx.translate(x, ay);
+      body(ctx);
+      ctx.restore();
+    }
+  }
+
+  /**
+   * Draw a figure with a light-from-above shading pass so it reads as a solid
+   * 3D object: a bright top left, a darker bottom right, a soft darkening
+   * toward the edge and a small highlight. The figure is drawn on a scratch
+   * canvas first so the shading only touches its own pixels.
+   */
+  drawShaded(ctx, x, y, u, body) {
+    const S = Math.ceil(u * 3.2);
+    const px = Math.ceil(S * this.dpr);
+    if (!this.scratch) this.scratch = document.createElement('canvas');
+    const sc = this.scratch;
+    if (sc.width < px || sc.height < px) sc.width = sc.height = Math.max(px, 128);
+    const g = sc.getContext('2d');
+    const ox = S / 2;
+    const oy = S * 0.76;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, sc.width, sc.height);
+    g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    g.save();
+    g.translate(ox, oy);
+    g.lineJoin = 'round';
+    g.lineCap = 'round';
+    body(g);
+    g.restore();
+    g.globalCompositeOperation = 'source-atop';
+    const lg = g.createLinearGradient(ox - u * 0.55, oy - u * 1.4, ox + u * 0.55, oy + u * 0.1);
+    lg.addColorStop(0, 'rgba(255,255,255,0.3)');
+    lg.addColorStop(0.45, 'rgba(255,255,255,0)');
+    lg.addColorStop(1, 'rgba(24,8,64,0.36)');
+    g.fillStyle = lg;
+    g.fillRect(0, 0, S, S);
+    const ao = g.createRadialGradient(ox, oy - u * 0.62, u * 0.38, ox, oy - u * 0.62, u * 1.0);
+    ao.addColorStop(0, 'rgba(12,4,40,0)');
+    ao.addColorStop(1, 'rgba(12,4,40,0.26)');
+    g.fillStyle = ao;
+    g.fillRect(0, 0, S, S);
+    const sp = g.createRadialGradient(ox - u * 0.2, oy - u * 1.0, 0, ox - u * 0.2, oy - u * 1.0, u * 0.34);
+    sp.addColorStop(0, 'rgba(255,255,255,0.28)');
+    sp.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = sp;
+    g.fillRect(0, 0, S, S);
+    g.globalCompositeOperation = 'source-over';
+    ctx.drawImage(sc, 0, 0, px, px, x - ox, y - oy, S, S);
   }
 
   drawCameo(ctx) {
