@@ -89,7 +89,6 @@ public class BluetoothLinkPlugin extends Plugin {
         }
     }
 
-    private BluetoothAdapter adapter;
     private BluetoothServerSocket serverSocket;
     private final Map<String, Peer> peers = new ConcurrentHashMap<>();
     private int nextPeer = 1;
