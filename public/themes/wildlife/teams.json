@@ -1,0 +1,470 @@
+{
+  "version": 1,
+  "packName": "Wildlife & Aquatic",
+  "teams": [
+    {
+      "teamId": "red",
+      "teamName": "Sky Flight",
+      "primaryColor": "#e5384f",
+      "accentColor": "#ffd166",
+      "members": [
+        {
+          "id": "red-1",
+          "name": "Scarlet Macaw",
+          "role": "Sky Captain",
+          "animal": "macaw",
+          "power": "gust",
+          "move": "fly",
+          "avatar": "avatars/red-1.png",
+          "lines": {
+            "rollSix": [
+              "Six! Wings wide open!",
+              "Squawk! A big six!"
+            ],
+            "capture": [
+              "Wing gust, off you go!",
+              "Blown off the board!"
+            ],
+            "captured": [
+              "My feathers!",
+              "Ruffled, not beaten."
+            ],
+            "home": [
+              "Landed in the safe nest.",
+              "Home, sweet branch."
+            ]
+          }
+        },
+        {
+          "id": "red-2",
+          "name": "Northern Cardinal",
+          "role": "Scout",
+          "animal": "cardinal",
+          "power": "gust",
+          "move": "fly",
+          "avatar": "avatars/red-2.png",
+          "lines": {
+            "rollSix": [
+              "A lucky six, tweet!",
+              "Six! Up we go."
+            ],
+            "capture": [
+              "Swoosh! Caught you.",
+              "Quick as a flash!"
+            ],
+            "captured": [
+              "Oh, my crest!",
+              "I will be back."
+            ],
+            "home": [
+              "Home and singing.",
+              "Safe in the hedge."
+            ]
+          }
+        },
+        {
+          "id": "red-3",
+          "name": "Red-Tailed Hawk",
+          "role": "Hunter",
+          "animal": "hawk",
+          "power": "gust",
+          "move": "fly",
+          "avatar": "avatars/red-3.png",
+          "lines": {
+            "rollSix": [
+              "Six. Eyes on the prize.",
+              "Soaring on a six."
+            ],
+            "capture": [
+              "Talons out. Gotcha!",
+              "Dive bomb!"
+            ],
+            "captured": [
+              "Clipped a wing.",
+              "The hunt goes on."
+            ],
+            "home": [
+              "Perched at the summit.",
+              "Mission complete."
+            ]
+          }
+        },
+        {
+          "id": "red-4",
+          "name": "Crimson Flamingo",
+          "role": "Dancer",
+          "animal": "flamingo",
+          "power": "gust",
+          "move": "fly",
+          "avatar": "avatars/red-4.png",
+          "lines": {
+            "rollSix": [
+              "Six! Time to strut.",
+              "One leg and a six!"
+            ],
+            "capture": [
+              "Pink power!",
+              "Flap flap, away!"
+            ],
+            "captured": [
+              "Wobbly legs!",
+              "Back on my feet."
+            ],
+            "home": [
+              "Dance party at home!",
+              "Pink and proud."
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "teamId": "green",
+      "teamName": "Jungle Hop",
+      "primaryColor": "#2fb86a",
+      "accentColor": "#d6f56b",
+      "members": [
+        {
+          "id": "green-1",
+          "name": "Tree Frog",
+          "role": "Jumper",
+          "animal": "frog",
+          "power": "leaf",
+          "move": "run",
+          "avatar": "avatars/green-1.png",
+          "lines": {
+            "rollSix": [
+              "Ribbit! Big six!",
+              "Six! Boing boing!"
+            ],
+            "capture": [
+              "Leaf splat!",
+              "Ribbit, you are out!"
+            ],
+            "captured": [
+              "Croak! Not again.",
+              "Squished lily pad."
+            ],
+            "home": [
+              "Home on my lily pad.",
+              "Ribbit, safe at last."
+            ]
+          }
+        },
+        {
+          "id": "green-2",
+          "name": "Green Butterfly",
+          "role": "Glider",
+          "animal": "butterfly",
+          "power": "leaf",
+          "move": "fly",
+          "avatar": "avatars/green-2.png",
+          "lines": {
+            "rollSix": [
+              "Six! Flutter away!",
+              "Wings of a six."
+            ],
+            "capture": [
+              "Pollen puff, goodbye!",
+              "A leafy surprise!"
+            ],
+            "captured": [
+              "My poor wing!",
+              "Fluttering back."
+            ],
+            "home": [
+              "Resting on a flower.",
+              "Safe in the garden."
+            ]
+          }
+        },
+        {
+          "id": "green-3",
+          "name": "Emerald Beetle",
+          "role": "Tank",
+          "animal": "beetle",
+          "power": "leaf",
+          "move": "run",
+          "avatar": "avatars/green-3.png",
+          "lines": {
+            "rollSix": [
+              "Click! A solid six.",
+              "Six, shell yeah!"
+            ],
+            "capture": [
+              "Shell bump!",
+              "Tough as a leaf."
+            ],
+            "captured": [
+              "Flipped over!",
+              "Shell cracked..."
+            ],
+            "home": [
+              "Tucked in my shell.",
+              "Home, shiny and safe."
+            ]
+          }
+        },
+        {
+          "id": "green-4",
+          "name": "Grasshopper",
+          "role": "Sprinter",
+          "animal": "grasshopper",
+          "power": "leaf",
+          "move": "run",
+          "avatar": "avatars/green-4.png",
+          "lines": {
+            "rollSix": [
+              "Six! Spring loaded!",
+              "Chirp! Big jump!"
+            ],
+            "capture": [
+              "Leaf burst, hop away!",
+              "Springy surprise!"
+            ],
+            "captured": [
+              "Missed my jump.",
+              "Chirp... try again."
+            ],
+            "home": [
+              "Jumped right home.",
+              "Chirping at the finish."
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "teamId": "yellow",
+      "teamName": "Savanna Pride",
+      "primaryColor": "#f5b82e",
+      "accentColor": "#5a3fd1",
+      "members": [
+        {
+          "id": "yellow-1",
+          "name": "Lion",
+          "role": "King",
+          "animal": "lion",
+          "power": "claw",
+          "move": "run",
+          "avatar": "avatars/yellow-1.png",
+          "lines": {
+            "rollSix": [
+              "ROAR! A royal six!",
+              "Six for the king!"
+            ],
+            "capture": [
+              "Claw swipe!",
+              "The pride wins!"
+            ],
+            "captured": [
+              "A king bows... briefly.",
+              "Grr. Who dared?"
+            ],
+            "home": [
+              "The king is home.",
+              "Back to the rock."
+            ]
+          }
+        },
+        {
+          "id": "yellow-2",
+          "name": "Tiger",
+          "role": "Stalker",
+          "animal": "tiger",
+          "power": "claw",
+          "move": "run",
+          "avatar": "avatars/yellow-2.png",
+          "lines": {
+            "rollSix": [
+              "Six! Prowling on.",
+              "Stripes and sixes."
+            ],
+            "capture": [
+              "Pounce! Slash!",
+              "Out of the shadows!"
+            ],
+            "captured": [
+              "Spotted in the grass.",
+              "Even tigers stumble."
+            ],
+            "home": [
+              "Slipped home unseen.",
+              "Quiet finish."
+            ]
+          }
+        },
+        {
+          "id": "yellow-3",
+          "name": "Cheetah",
+          "role": "Speedster",
+          "animal": "cheetah",
+          "power": "claw",
+          "move": "run",
+          "avatar": "avatars/yellow-3.png",
+          "lines": {
+            "rollSix": [
+              "Six! Zoom zoom!",
+              "Fastest six on earth."
+            ],
+            "capture": [
+              "Too fast for you!",
+              "Swipe and gone!"
+            ],
+            "captured": [
+              "Out of breath...",
+              "Next sprint is mine."
+            ],
+            "home": [
+              "First one home!",
+              "Cheetah wins again."
+            ]
+          }
+        },
+        {
+          "id": "yellow-4",
+          "name": "Brown Bear",
+          "role": "Bruiser",
+          "animal": "bear",
+          "power": "claw",
+          "move": "run",
+          "avatar": "avatars/yellow-4.png",
+          "lines": {
+            "rollSix": [
+              "Six! Bear hug time.",
+              "Growl! Big number."
+            ],
+            "capture": [
+              "Big paw, big swipe!",
+              "Bear smash!"
+            ],
+            "captured": [
+              "Ow, my paw!",
+              "Bears bounce back."
+            ],
+            "home": [
+              "Cosy in the den.",
+              "Home for a nap."
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "teamId": "blue",
+      "teamName": "Ocean Tide",
+      "primaryColor": "#2f7bf5",
+      "accentColor": "#8be9ff",
+      "members": [
+        {
+          "id": "blue-1",
+          "name": "Dolphin",
+          "role": "Swimmer",
+          "animal": "dolphin",
+          "power": "splash",
+          "move": "swim",
+          "avatar": "avatars/blue-1.png",
+          "lines": {
+            "rollSix": [
+              "Six! Jumping the waves!",
+              "Click click, a six!"
+            ],
+            "capture": [
+              "Splash wave!",
+              "Surf is up, you are out!"
+            ],
+            "captured": [
+              "Washed away!",
+              "Back to the deep."
+            ],
+            "home": [
+              "Home in the lagoon.",
+              "Splash! Safe at last."
+            ]
+          }
+        },
+        {
+          "id": "blue-2",
+          "name": "Orca",
+          "role": "Hunter",
+          "animal": "orca",
+          "power": "splash",
+          "move": "swim",
+          "avatar": "avatars/blue-2.png",
+          "lines": {
+            "rollSix": [
+              "Six! Dive deep.",
+              "The pod is proud."
+            ],
+            "capture": [
+              "Tail slap, big wave!",
+              "Orca breach!"
+            ],
+            "captured": [
+              "Beached for a moment.",
+              "The tide will turn."
+            ],
+            "home": [
+              "Back with the pod.",
+              "Safe in deep water."
+            ]
+          }
+        },
+        {
+          "id": "blue-3",
+          "name": "Sea Turtle",
+          "role": "Navigator",
+          "animal": "turtle",
+          "power": "splash",
+          "move": "swim",
+          "avatar": "avatars/blue-3.png",
+          "lines": {
+            "rollSix": [
+              "Six! Slow and steady.",
+              "Even I hurry on a six."
+            ],
+            "capture": [
+              "Shell splash!",
+              "Slow, but sure."
+            ],
+            "captured": [
+              "Rolled by a wave.",
+              "I will paddle back."
+            ],
+            "home": [
+              "Home on the warm sand.",
+              "Slowly safe."
+            ]
+          }
+        },
+        {
+          "id": "blue-4",
+          "name": "Manta Ray",
+          "role": "Glider",
+          "animal": "manta",
+          "power": "splash",
+          "move": "swim",
+          "avatar": "avatars/blue-4.png",
+          "lines": {
+            "rollSix": [
+              "Six! Gliding away.",
+              "Wings of the sea!"
+            ],
+            "capture": [
+              "Wave flap!",
+              "Swept away!"
+            ],
+            "captured": [
+              "Caught in the current.",
+              "Gliding back soon."
+            ],
+            "home": [
+              "Floating home.",
+              "Safe in the blue."
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

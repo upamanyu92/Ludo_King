@@ -19,6 +19,9 @@ app, which is what makes Bluetooth play possible.
 - **Realms.** Starfall (space saga), Spellspire (wizard academy), Coral Coast
   (pirate seas) and Metro Mighty (superhero city). A realm changes the board,
   scenery, dice, typeface, sounds, effect words and the four characters.
+- **Wildlife & Aquatic (3D).** The default realm, drawn with three.js: a tilted
+  3D board with real cast shadows, glowing safe houses, sixteen animals built
+  from code, and a 3D die. See below.
 - **Hero Legends.** A realm of sixteen original heroes in four teams (Steel
   Vanguard, Wild Talents, Star Rovers and Spark Street Crew), one hero per
   token. Every hero has a power that decides how a capture looks, sounds and
@@ -36,7 +39,7 @@ app, which is what makes Bluetooth play possible.
 - **Vibration.** Separate patterns for the dice, hops, captures, being
   captured, reaching home and winning.
 - **Settings.** Sound effects, volume, music, vibration, visual effects
-  (High or Low), speech bubbles, automatic single moves, game speed, realm.
+  (High or Balanced), speech bubbles, automatic single moves, game speed, realm.
 
 ## Rules
 
@@ -180,11 +183,58 @@ Timberon!" with both portraits.
 `node tools/gen-pack.mjs` rewrites the Custom Hero Teams placeholder SVGs. Add
 `--json` only if you want it to overwrite `teams.json` too.
 
+## Wildlife & Aquatic (3D)
+
+The only realm drawn with a real 3D engine (three.js, WebGL). The other realms
+stay on the 2D canvas, as before; if a phone has no WebGL the realm falls back
+to flat portrait tokens and the CSS dice.
+
+| Team | Realm | Animals | Capture effect |
+| --- | --- | --- | --- |
+| Ocean Tide (blue) | Aquatic life: a rippling pond yard | Dolphin, Orca, Sea Turtle, Manta Ray | splash wave |
+| Savanna Pride (yellow) | Savanna: swaying golden grass | Lion, Tiger, Cheetah, Brown Bear | claw slash |
+| Sky Flight (red) | Red birds: they hover above the board | Scarlet Macaw, Northern Cardinal, Red-Tailed Hawk, Crimson Flamingo | wing gust |
+| Jungle Hop (green) | Amphibians and insects: lily pads and leaves | Tree Frog, Green Butterfly, Emerald Beetle, Grasshopper | leaf burst |
+
+- **Board.** A tilted camera that eases toward the player whose turn it is,
+  PBR materials, a soft sun with real shadows, a hemisphere sky light and image
+  based reflections, glowing star tiles and yard frames.
+- **Animals.** Every animal is a procedural rig of rounded parts (no `.glb`
+  files, nothing downloaded): legs, spine, head, tail, wings, fins and
+  antennae. They walk, trot, paddle, flap, hop and scurry, turn to face where
+  they go, and each has an idle life of its own.
+- **Dice and speed.** A 1 is a gentle walk, cruise or hop. A 2 to 5 ramps up
+  animation speed, travel speed and trail density. A 6 is the full sprint: a
+  run, a fast swim or a fast flight, with speed lines, bursts, a rush of sound
+  and a rapid vibration. Birds, butterflies and swimmers keep their own mode on
+  a 1 to 5 as well.
+- **Safe houses.** Landing on a star tile or reaching home starts a looping
+  dance (bounce, twirl, sway, flaps, notes and sparkles); it plays big for a
+  moment, then keeps going gently while the animal stays there.
+- **Effects.** Each biome leaves its own trail: water ripples and splashes,
+  grass blades and dust, wind streaks and red feathers, leaves and pollen.
+  Captures play the attacker's effect before the victim goes home. Sound has a
+  footfall per animal (splash, paw, flap, croak, flutter, chitter) and the
+  vibration follows the move. All of it is synthesised, and all of it obeys
+  Sound, Volume, Music, Vibration, Speech bubbles, Auto-move and Game speed.
+- **Visual effects: High or Balanced.** Balanced uses smaller shadow maps,
+  about half the particles and a lower render resolution, for phones that
+  struggle.
+- **Bluetooth.** Only the realm id, team and animal choices, dice values and
+  token positions cross the link. Each phone draws its own 3D scene, so there
+  is nothing 3D to keep in sync.
+
+The pack lives in `public/themes/wildlife/`. `teams.json` is written by
+`node tools/gen-wildlife.mjs`; the portraits are rendered from the 3D models by
+`python3 tools/gen_wildlife.py` (needs headless Chrome and Pillow). A hero in
+any pack can name an `"animal"` (see `src/animal-info.js` for the sixteen) and
+a power of `splash`, `claw`, `gust` or `leaf`.
+
 ## Movement and dancing
 
-Every token is drawn with a faux 3D pose on the canvas (lean, stride squash,
-perspective scale, turning to face where it goes, light-from-above shading).
-It is not a real 3D engine.
+Tokens in the older realms are drawn with a faux 3D pose on the canvas (lean,
+stride squash, perspective scale, turning to face where it goes,
+light-from-above shading). Only Wildlife & Aquatic uses a real 3D engine.
 
 - Dice 1: slow walk. Dice 2 to 5: walk, a little faster each number.
 - Dice 6 (and leaving the yard): the character's fast mode, run, fly or swim.
@@ -217,6 +267,10 @@ src/
   avatar.js      draws a pack picture as an animated ring token or portrait
   characters.js  the sixteen characters, drawn with canvas paths
   boardart.js    paints the board for a realm
+  world3d.js     the three.js board, camera, lights, tokens and particles (Wildlife & Aquatic)
+  animals.js     the sixteen procedural 3D animals and their animations
+  animal-info.js plain data about each animal: biome, gait, sound, power, portrait frame
+  dice3d.js      the 3D die with glowing pips and the shockwave on a 6
   backdrop.js    animated scenery
   gait.js        how a token moves: walk, run, fly, swim, and the home dance
   render.js      frame loop, tokens, animations, cameo, speech bubbles
@@ -229,8 +283,8 @@ src/
   ui.js          screens, plates, setup, settings, lobby
   main.js        wiring
   index.html, styles.css
-public/          files copied next to index.html (the two hero packs)
-test/            node:test suites: rules, computer players, the pack, the group link
+public/          files copied next to index.html (the three packs: custom, legends, wildlife)
+test/            node:test suites: rules, computer players, the packs, wildlife, the group link
 tools/           headless-browser scripts used during development
 android/         Capacitor Android project
   app/src/main/java/.../BluetoothLinkPlugin.java   native Bluetooth link

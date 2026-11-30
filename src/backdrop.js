@@ -216,6 +216,29 @@ export class Backdrop {
     this.items.push({ kind: 'beam', x: w * 0.22, sp: 0.5, ph: 0.4 }, { kind: 'beam', x: w * 0.8, sp: 0.37, ph: 2.2 });
   }
 
+  // ------------------------------------------------------- wildlife ---
+  wildlife(g, w, h, rnd) {
+    const R = Math.max(w, h);
+    this.blob(g, w * 0.82, h * 0.12, R * 0.42, '#ffe9a8', 0.5);
+    this.blob(g, w * 0.1, h * 0.9, R * 0.5, '#2fd0a0', 0.18);
+    // layered hills, far to near
+    const layers = [['#2a7f6a', 0.8, 0.06], ['#1f6b55', 0.87, 0.07], ['#155742', 0.94, 0.08]];
+    layers.forEach(([c, y0, amp], li) => {
+      g.fillStyle = c;
+      g.globalAlpha = 0.7 + li * 0.1;
+      g.beginPath();
+      g.moveTo(0, h);
+      const ph = rnd() * TAU;
+      for (let x = 0; x <= w + 10; x += 10) g.lineTo(x, h * y0 + Math.sin(x / (w * 0.18) + ph) * h * amp * 0.5 + Math.sin(x / (w * 0.07) + ph * 2) * h * amp * 0.2);
+      g.lineTo(w, h);
+      g.closePath();
+      g.fill();
+    });
+    g.globalAlpha = 1;
+    for (let i = 0; i < 6; i++) this.items.push({ kind: 'cloud', x: rnd() * w, y: h * (0.06 + rnd() * 0.5), r: 26 + rnd() * 40, sp: 5 + rnd() * 9 });
+    for (let i = 0; i < 3; i++) this.items.push({ kind: 'bird', x: rnd() * w, y: h * (0.1 + rnd() * 0.35), r: 7 + rnd() * 5, sp: 14 + rnd() * 12, ph: rnd() * TAU });
+  }
+
   draw(ctx, t, dt, quality) {
     const { w, h, theme } = this;
     if (!theme) return;
@@ -305,6 +328,27 @@ export class Backdrop {
         ctx.lineTo(w, h);
         ctx.closePath();
         ctx.fill();
+      }
+    } else if (id === 'wildlife') {
+      for (const s of this.items) {
+        s.x += s.sp * dt;
+        if (s.x - s.r * 3 > w) s.x = -s.r * 3;
+        if (s.kind === 'cloud') {
+          ctx.fillStyle = 'rgba(255,255,255,0.14)';
+          ctx.beginPath();
+          ctx.ellipse(s.x, s.y, s.r * 1.5, s.r * 0.42, 0, 0, TAU);
+          ctx.ellipse(s.x + s.r * 0.6, s.y - s.r * 0.22, s.r * 0.8, s.r * 0.36, 0, 0, TAU);
+          ctx.fill();
+        } else {
+          const flap = Math.sin(t * 7 + s.ph);
+          ctx.strokeStyle = 'rgba(20,50,50,0.5)';
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.moveTo(s.x - s.r, s.y - flap * s.r * 0.35);
+          ctx.quadraticCurveTo(s.x - s.r * 0.4, s.y - s.r * 0.5, s.x, s.y);
+          ctx.quadraticCurveTo(s.x + s.r * 0.4, s.y - s.r * 0.5, s.x + s.r, s.y - flap * s.r * 0.35);
+          ctx.stroke();
+        }
       }
     } else if (id === 'hero') {
       for (const s of this.items) {

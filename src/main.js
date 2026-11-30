@@ -30,7 +30,7 @@ const app = {
     this.ui = new UI(this);
     this.renderer.setSlots(document.getElementById('board-slot'), document.getElementById('stage'));
     this.applySettings();
-    this.setTheme(THEME_IDS.includes(this.settings.get('theme')) ? this.settings.get('theme') : 'space');
+    this.setTheme(THEME_IDS.includes(this.settings.get('theme')) ? this.settings.get('theme') : 'wildlife');
     this.settings.onChange((key) => {
       if (key === 'effects' || key === 'speed') this.applySettings();
     });

@@ -29,6 +29,14 @@ export const PATTERNS = {
   power_psychic: [15, 60, 15, 60, 40],
   power_venom: [14, 30, 14, 30, 14],
   power_shock: [110, 50, 40],
+  power_splash: [14, 30, 14, 30, 40],
+  power_claw: [10, 20, 10, 20, 10, 20, 24],
+  power_gust: [30, 40, 18, 40, 10],
+  power_leaf: [8, 24, 8, 24, 8, 24, 30],
+  // how an animal moves: light taps while walking, quick pulses for a sprint, a double pulse for the dance
+  step: 5,
+  sprint: [8, 14, 8, 14, 8, 14, 8, 14, 8],
+  dance: [18, 50, 18],
 };
 
 export class Haptics {
@@ -74,7 +82,7 @@ export class Haptics {
     if (!this.settings.get('haptics')) return;
     const pattern = PATTERNS[name];
     if (pattern === undefined) return;
-    if (name === 'hop') {
+    if (name === 'hop' || name === 'step') {
       const now = performance.now();
       if (now - this.lastHop < 45) return;
       this.lastHop = now;

@@ -105,6 +105,7 @@ export class UI {
     s.setProperty('--dice-edge', theme.dice.edge);
     s.setProperty('--dice-pip', theme.dice.pip);
     s.setProperty('--dice-glow', theme.dice.glow);
+    if (this.app.dice) this.app.dice.setLook(theme);
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.setAttribute('content', u.bg[0]);
     const line = $('realm-line');
@@ -533,7 +534,7 @@ export class UI {
     vol.value = String(Math.round(settings.get('volume') * 100));
     vol.addEventListener('input', () => settings.set('volume', Number(vol.value) / 100));
     vol.addEventListener('change', () => this.app.sound.play('six'));
-    const effects = () => this.seg($('set-effects'), [['high', 'High'], ['low', 'Low']], settings.get('effects'), (v) => {
+    const effects = () => this.seg($('set-effects'), [['high', 'High'], ['low', 'Balanced']], settings.get('effects'), (v) => {
       settings.set('effects', v);
       effects();
     });

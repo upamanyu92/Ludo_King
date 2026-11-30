@@ -11,7 +11,7 @@ theme = sys.argv[1] if len(sys.argv) > 1 else 'legends'
 POWERS = ['lightning', 'web', 'flame', 'blast', 'slash', 'roots', 'psychic', 'venom', 'shock']
 errors = []
 with sync_playwright() as p:
-    b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox', '--autoplay-policy=no-user-gesture-required'])
+    b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--no-sandbox', '--autoplay-policy=no-user-gesture-required'])
     pg = b.new_context(viewport={'width': 412, 'height': 915}, device_scale_factor=2, has_touch=True).new_page()
     pg.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
     pg.on('pageerror', lambda e: errors.append(str(e)))

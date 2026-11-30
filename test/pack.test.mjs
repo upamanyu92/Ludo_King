@@ -74,8 +74,9 @@ test('a hero keeps a known power and falls back to one when it is missing or wro
   assert.equal(pack.teams.blue.members.length, 4);
 });
 
-test('both hero packs are known and any other id is not', () => {
-  assert.deepEqual(PACK_IDS.sort(), ['custom', 'legends']);
+test('the hero packs are known and any other id is not', () => {
+  assert.deepEqual(PACK_IDS.sort(), ['custom', 'legends', 'wildlife']);
+  assert.ok(isPackId('wildlife'));
   assert.ok(isPackId('legends'));
   assert.ok(!isPackId('space'));
   assert.ok(!isPackId('toString'));

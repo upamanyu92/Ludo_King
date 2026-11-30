@@ -32,7 +32,7 @@ for (const f of FONTS) {
 // its heroes. The same folders are also copied next to index.html, where the
 // game looks for edited files first.
 const MIME = { '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp' };
-const PACK_FOLDERS = { custom: 'custom-teams', legends: 'hero-legends' };
+const PACK_FOLDERS = { custom: 'custom-teams', legends: 'hero-legends', wildlife: 'wildlife' };
 const packs = {};
 for (const [id, folder] of Object.entries(PACK_FOLDERS)) {
   const packDir = r('public', 'themes', folder);

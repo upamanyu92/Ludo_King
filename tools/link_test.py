@@ -46,7 +46,7 @@ def drive(pages, until, limit=30000):
     return [q.evaluate(PROBE) for q in pages]
 
 with sync_playwright() as p:
-    b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox', '--autoplay-policy=no-user-gesture-required'])
+    b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--no-sandbox', '--autoplay-policy=no-user-gesture-required'])
     ctx = b.new_context(viewport={'width': 412, 'height': 915}, device_scale_factor=1, has_touch=True)
     pages = []
     for i in range(N):

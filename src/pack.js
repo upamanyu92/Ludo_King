@@ -2,6 +2,7 @@
 // picture per character. Two ship with the game:
 //   custom  - Custom Hero Teams  (public/themes/custom-teams/)
 //   legends - Hero Legends       (public/themes/hero-legends/)
+//   wildlife - Wildlife & Aquatic (public/themes/wildlife/): sixteen animals in 3D
 //
 // The build inlines each default JSON and its SVGs, so the game always works
 // (even as a single file). At run time it also looks for the folder's
@@ -10,15 +11,18 @@
 // it is picked up without touching code. Edits made inside the game (names,
 // quips, photos from the gallery) are laid over the result.
 
+import { isAnimal } from './animal-info.js';
+
 export const PACKS = {
   custom: { dir: 'themes/custom-teams/', name: 'Custom Hero Teams' },
   legends: { dir: 'themes/hero-legends/', name: 'Hero Legends' },
+  wildlife: { dir: 'themes/wildlife/', name: 'Wildlife & Aquatic' },
 };
 export const PACK_IDS = Object.keys(PACKS);
 export const isPackId = (id) => Object.prototype.hasOwnProperty.call(PACKS, id);
 
 /** What a hero does to the one it captures. Drives the capture effect, sound and vibration. */
-export const POWERS = ['blast', 'lightning', 'flame', 'web', 'slash', 'roots', 'psychic', 'venom', 'shock'];
+export const POWERS = ['blast', 'lightning', 'flame', 'web', 'slash', 'roots', 'psychic', 'venom', 'shock', 'splash', 'claw', 'gust', 'leaf'];
 const POWER_DEFAULTS = ['blast', 'slash', 'lightning', 'shock'];
 /** How a hero hurries on a 6: run, fly or swim. Left out, it follows from the power (see gait.js). */
 export const FAST_MOVES = ['run', 'fly', 'swim'];
@@ -35,7 +39,7 @@ const DEFAULT_COLORS = {
   blue: ['#2f7bf5', '#8be9ff'],
 };
 
-/* build.mjs replaces this with { custom: {json, files}, legends: {json, files} } */
+/* build.mjs replaces this with { custom: {json, files}, legends: {json, files}, wildlife: {json, files} } */
 /* global __PACKS__ */
 const BUILT = typeof __PACKS__ !== 'undefined' ? __PACKS__ : {};
 const builtJson = (id) => (BUILT[id] ? BUILT[id].json : null);
@@ -87,6 +91,8 @@ export function normalizePack(raw, fallback = null, defaultName = 'Custom Hero T
         avatar: text(m.avatar, bm ? bm.avatar : `avatars/${teamId}-${i + 1}.svg`, 120),
         power: POWERS.includes(m.power) ? m.power : bm ? bm.power : POWER_DEFAULTS[i],
         move: FAST_MOVES.includes(m.move) ? m.move : bm ? bm.move : null,
+        // the 3D animal that stands for this hero (Wildlife & Aquatic only)
+        animal: typeof m.animal === 'string' && isAnimal(m.animal) ? m.animal : bm ? bm.animal : null,
         lines,
         img: null,
       });

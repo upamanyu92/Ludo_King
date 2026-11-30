@@ -13,6 +13,7 @@
 // going, and gets a light-from-above shading pass (see render.js).
 
 import { TAU, clamp, lerp } from './util.js';
+import { INFO } from './animal-info.js';
 
 export const MODES = ['walk', 'run', 'fly', 'swim'];
 export const FAST_MODES = ['run', 'fly', 'swim'];
@@ -31,8 +32,16 @@ export const MOVE_BY_POWER = {
   web: 'run', slash: 'run', roots: 'run', venom: 'run', shock: 'run',
 };
 
+/** The wildlife entry of a pack hero (its animal), or null. */
+export function animalOf(team, k) {
+  const m = team && team.custom && team.members && team.members[k];
+  return (m && m.animal && INFO[m.animal]) || null;
+}
+
 /** The fast mode for a token of a team: a drawn character, or a hero from a pack. */
 export function fastModeOf(team, k) {
+  const a = animalOf(team, k);
+  if (a) return a.fast;
   if (team && team.custom) {
     const m = team.members && team.members[k];
     if (m && FAST_MODES.includes(m.move)) return m.move;
@@ -41,17 +50,23 @@ export function fastModeOf(team, k) {
   return (team && ABILITY[team.char]) || 'run';
 }
 
+/** How a token travels on a 1 to 5: animals swim, fly or walk; everyone else walks. */
+export function baseModeOf(team, k) {
+  const a = animalOf(team, k);
+  return a ? a.base : 'walk';
+}
+
 /**
  * The gait for a dice value.
- *   mode      'walk' for 1 to 5, otherwise the character's fast mode
+ *   mode      the base mode (walk, or swim/fly for some animals) for 1 to 5, otherwise the fast mode
  *   speed     0 (slowest) .. 1 (fastest)
  *   stepTime  seconds to cross one cell
  */
-export function tierFor(dice, fastMode = 'run') {
+export function tierFor(dice, fastMode = 'run', baseMode = 'walk') {
   const d = clamp(Math.round(dice) || 1, 1, 6);
   const speed = (d - 1) / 5;
   const stepTime = d === 6 ? 0.1 : lerp(0.27, 0.15, speed / 0.8);
-  return { mode: d === 6 ? fastMode : 'walk', speed, stepTime, dice: d };
+  return { mode: d === 6 ? fastMode : baseMode, speed, stepTime, dice: d };
 }
 
 /** A fresh gait state for a token. */

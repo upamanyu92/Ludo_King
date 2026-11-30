@@ -7,6 +7,7 @@ import { chooseMove } from './ai.js';
 import { savedGame } from './settings.js';
 import { pick } from './util.js';
 import { customOrder } from './themes.js';
+import { animalOf } from './gait.js';
 
 function rollDie() {
   try {
@@ -365,10 +366,26 @@ export class Game {
         await renderer.playExit(e.seat, e.k, () => haptics.fire('exit'));
         this.quip(e.seat, e.k, 'out', 0.45);
       } else if (e.type === 'walk') {
+        // animals have their own footfalls: paws, splashes, wingbeats, croaks and chitters
+        const beast = this.custom ? animalOf(renderer.theme.teams[e.seat], e.k) : null;
+        const sprint = !!beast && e.dice >= 6;
+        if (sprint) {
+          sound.play('sprint');
+          haptics.fire('sprint');
+        }
         await renderer.playWalk(e.seat, e.k, e.from, e.to, (i) => {
-          sound.play('hop', i - 1);
-          haptics.fire('hop');
+          if (beast) {
+            sound.play('step', { kind: beast.sound, speed: (e.dice - 1) / 5 });
+            if (!sprint) haptics.fire('step');
+          } else {
+            sound.play('hop', i - 1);
+            haptics.fire('hop');
+          }
         }, e.dice);
+        if (beast && renderer.landsOnStar(e.seat, e.to)) {
+          sound.play('dance');
+          haptics.fire('dance');
+        }
       } else if (e.type === 'capture') {
         const hitMe = e.victims.some((v) => this.seats[v.seat].kind === 'human') && this.seats[e.seat].kind !== 'human';
         this.quip(e.seat, e.k, 'capture', 0.9);
@@ -389,6 +406,7 @@ export class Game {
       } else if (e.type === 'home') {
         sound.play('home');
         haptics.fire('home');
+        if (this.custom && animalOf(renderer.theme.teams[e.seat], e.k)) setTimeout(() => sound.play('dance'), 350);
         this.quip(e.seat, e.k, 'home', 0.9);
         if (this.custom) ui.setStatus(`${this.charName(e.seat, e.k)} made it home!`);
         ui.refreshPlates(this);

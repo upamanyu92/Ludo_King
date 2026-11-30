@@ -15,7 +15,7 @@ H = int(sys.argv[4]) if len(sys.argv) > 4 else 915
 
 errors = []
 with sync_playwright() as p:
-    b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox', '--autoplay-policy=no-user-gesture-required'])
+    b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--no-sandbox', '--autoplay-policy=no-user-gesture-required'])
     ctx = b.new_context(viewport={'width': W, 'height': H}, device_scale_factor=2, has_touch=True)
     pg = ctx.new_page()
     pg.on('console', lambda m: errors.append('console: ' + m.text) if m.type == 'error' else None)

@@ -7,7 +7,7 @@ theme = sys.argv[1] if len(sys.argv) > 1 else 'pirate'
 OUT = pathlib.Path('/tmp/ludo'); OUT.mkdir(exist_ok=True)
 errors = []; fr = []
 with sync_playwright() as p:
-    b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
+    b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--no-sandbox'])
     pg = b.new_context(viewport={'width': 412, 'height': 915}, device_scale_factor=2).new_page()
     pg.on('console', lambda m: errors.append(m.text) if m.type == 'error' and 'Failed to load' not in m.text else None)
     pg.on('pageerror', lambda e: errors.append(str(e)))

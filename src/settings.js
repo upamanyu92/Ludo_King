@@ -20,7 +20,7 @@ export const DEFAULTS = {
   chatter: true,
   autoMove: true,
   speed: 'normal', // 'normal' | 'fast'
-  theme: 'space',
+  theme: 'wildlife',
   teams: null, // Custom Hero Teams: team id in each seat
   level: 'normal',
   players: 4,

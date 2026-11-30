@@ -216,6 +216,49 @@ export class Sound {
     }
   }
 
+  /**
+   * A footfall that matches how an animal moves. Soft, and quieter than the
+   * board sounds. { kind, speed } where speed runs 0 (a slow step) to 1 (a sprint).
+   */
+  step({ kind = 'paw', speed = 0 } = {}) {
+    const v = 0.05 + 0.04 * speed;
+    const rnd = (a, b) => a + Math.random() * (b - a);
+    switch (kind) {
+      case 'splash':
+        this.noise({ dur: 0.14, vol: v * 1.4, f: rnd(900, 1400), f2: 400, q: 0.9 });
+        if (speed > 0.7) this.noise({ dur: 0.1, vol: v, kind: 'highpass', f: 3500 });
+        break;
+      case 'flap':
+        this.noise({ dur: 0.12, vol: v * 1.1, f: 600, f2: 1400, q: 0.8 });
+        this.noise({ t: 0.07, dur: 0.08, vol: v * 0.7, f: 900, f2: 500, q: 0.8 });
+        break;
+      case 'croak':
+        this.tone({ type: 'triangle', f: rnd(150, 200), f2: rnd(240, 320), dur: 0.1, vol: v * 1.5 });
+        break;
+      case 'flutter':
+        this.noise({ dur: 0.07, vol: v * 0.9, f: 2400, q: 1.5 });
+        this.noise({ t: 0.05, dur: 0.06, vol: v * 0.7, f: 2000, q: 1.5 });
+        break;
+      case 'chitter':
+        [0, 0.04, 0.08].forEach((t) => this.noise({ t, dur: 0.025, vol: v * 0.8, f: rnd(3000, 4500), q: 3 }));
+        break;
+      default: // paw
+        this.tone({ type: 'sine', f: rnd(110, 150), f2: 70, dur: 0.1, vol: v * 3 });
+        this.noise({ dur: 0.05, vol: v, kind: 'lowpass', f: 900 });
+    }
+  }
+
+  /** A short rising rush when an animal goes all out on a 6. */
+  sprint() {
+    this.noise({ dur: 0.3, vol: 0.05, f: 400, f2: 2800, q: 0.8 });
+  }
+
+  /** A bright little jingle for dancing in the safe house. */
+  dance() {
+    const base = this.note(0) + 24;
+    [0, 4, 7, 4, 9].forEach((s, i) => this.bell(base + s, i * 0.09, 0.06, 0.3));
+  }
+
   exit() {
     this.noise({ dur: 0.26, vol: 0.09, f: 500, f2: 2600, q: 1.5 });
     this.bell(this.note(4) + 12, 0.05, 0.08, 0.3);
@@ -290,6 +333,28 @@ export class Sound {
         [0.03, 0.13, 0.24].forEach((t) => this.tone({ type: 'sine', f: rnd(380, 520), f2: rnd(700, 900), t, dur: 0.06, vol: 0.05 }));
         this.tone({ type: 'sine', f: 300, f2: 120, dur: 0.34, vol: 0.08 });
         this.tone({ f: 95, f2: 55, dur: 0.2, vol: 0.1 });
+        break;
+      case 'splash': // a wave and a few drops
+        this.noise({ dur: 0.45, vol: 0.12, f: 1500, f2: 380, q: 0.8 });
+        this.noise({ t: 0.04, dur: 0.3, vol: 0.05, kind: 'highpass', f: 3400 });
+        [0.08, 0.17, 0.26].forEach((t) => this.tone({ type: 'sine', f: rnd(500, 700), f2: rnd(900, 1300), t, dur: 0.06, vol: 0.04 }));
+        this.tone({ f: 95, f2: 50, dur: 0.24, vol: 0.1 });
+        break;
+      case 'claw': // three quick swipes
+        [0, 0.05, 0.1].forEach((t) => this.noise({ t, dur: 0.07, vol: 0.09, kind: 'highpass', f: 3600, f2: 1800 }));
+        this.tone({ type: 'sawtooth', f: 520, f2: 140, dur: 0.16, vol: 0.04, lp: 1800 });
+        this.tone({ f: 100, f2: 55, dur: 0.18, vol: 0.1 });
+        break;
+      case 'gust': // a rush of air and a flutter
+        this.noise({ dur: 0.4, vol: 0.1, f: 500, f2: 2400, q: 0.7 });
+        [0.1, 0.17, 0.24, 0.31].forEach((t) => this.noise({ t, dur: 0.05, vol: 0.05, f: 1200, q: 1.5 }));
+        this.tone({ f: 120, f2: 70, dur: 0.16, vol: 0.07 });
+        break;
+      case 'leaf': // rustle and a soft pop
+        this.noise({ dur: 0.34, vol: 0.07, kind: 'highpass', f: 4200 });
+        [0.05, 0.14, 0.2].forEach((t) => this.noise({ t, dur: 0.05, vol: 0.05, f: rnd(2500, 4000), q: 2 }));
+        this.tone({ type: 'sine', f: 280, f2: 520, dur: 0.1, vol: 0.07 });
+        this.tone({ f: 100, f2: 60, dur: 0.14, vol: 0.08 });
         break;
       default: // shock
         this.tone({ f: 90, f2: 38, dur: 0.46, vol: 0.3 });

@@ -440,6 +440,9 @@ input[type="range"] { width: min(46vw, 190px); accent-color: var(--accent); heig
 .dice-bottom { transform: rotateX(-90deg) translateZ(calc(var(--d) / 2)); }
 .dice-face i { display: block; margin: 9%; border-radius: 50%; }
 .dice-face i.pip { background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--dice-pip) 60%, #fff), var(--dice-pip) 60%); }
+.dice-gl { position: absolute; left: -45%; top: -45%; width: 190%; height: 190%; pointer-events: none; display: none; }
+.dice[data-gl] .dice-gl { display: block; }
+.dice[data-gl] .dice-tilt { display: none; }
 .dice-shadow {
   position: absolute;
   left: 8%;

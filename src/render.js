@@ -9,7 +9,8 @@ import { Backdrop } from './backdrop.js';
 import { Fx } from './fx.js';
 import { drawCharacter, drawPortrait, newAnim, tickAnim } from './characters.js';
 import { drawAvatar, drawAvatarPortrait } from './avatar.js';
-import { newGait, tierFor, fastModeOf, steer, travel, tickGait, poseOf } from './gait.js';
+import { newGait, tierFor, fastModeOf, baseModeOf, animalOf, steer, travel, tickGait, poseOf } from './gait.js';
+import { World3D } from './world3d.js';
 import { TAU, clamp, lerp, ease, rgba, rand, roundRectPath } from './util.js';
 import { getTheme, UI_FONT_STACK } from './themes.js';
 
@@ -100,6 +101,9 @@ export class Renderer {
     this.frameNo = 0;
     this.paused = false;
     this.slots = { board: null, stage: null };
+    this.world = null; // the 3D board (world3d.js), made when a 3D theme is first shown
+    this.worldFailed = false;
+    this.w3 = false; // true while the 3D board is the one being drawn
     this.buildCast();
     this.last = performance.now();
     const loop = (now) => {
@@ -122,6 +126,7 @@ export class Renderer {
   setQuality(q) {
     this.quality = q;
     this.fx.quality = q;
+    if (this.world) this.world.setQuality(q);
     this.resize();
   }
 
@@ -156,6 +161,39 @@ export class Renderer {
     }
     this.stage = box(this.slots.stage);
     for (const p of this.portraits) this.sizePortrait(p);
+    if (this.world && this.world.ok && this.board.size > 20) this.world.resize(this.board, Math.min(this.dpr, this.quality === 'high' ? 2 : 1.25));
+  }
+
+  /**
+   * True when this frame is drawn with the 3D board: a 3D theme, in a game, on a
+   * phone that can do WebGL. Otherwise the 2D board and portrait tokens are used.
+   */
+  useWorld() {
+    if (this.scene !== 'game' || !this.theme.world3d) return false;
+    if (!this.world && !this.worldFailed) this.makeWorld();
+    return !!(this.world && this.world.ok && this.board.size >= 20);
+  }
+
+  makeWorld() {
+    if (!World3D.supported()) {
+      this.worldFailed = true;
+      return null;
+    }
+    const w = new World3D(this);
+    if (!w.ok) {
+      this.worldFailed = true;
+      return null;
+    }
+    this.world = w;
+    w.setQuality(this.quality);
+    if (this.board.size > 20) w.resize(this.board, Math.min(this.dpr, this.quality === 'high' ? 2 : 1.25));
+    return w;
+  }
+
+  /** A picture of an animal for the portraits (see tools/gen_wildlife.py). */
+  shoot(animal, size = 256, yaw = 0.5) {
+    const w = this.world || this.makeWorld();
+    return w ? w.shoot(animal, size, yaw) : null;
   }
 
   cornerOf(seat) {
@@ -163,11 +201,12 @@ export class Renderer {
   }
 
   get cell() {
-    return boardMetrics(this.board.size).cell;
+    return this.w3 ? this.world.px : boardMetrics(this.board.size).cell;
   }
 
-  /** Grid units to canvas pixels. */
-  toPx(gx, gy) {
+  /** Grid units to canvas pixels. On the 3D board this is the point at a token's chest height. */
+  toPx(gx, gy, h = 0.45) {
+    if (this.w3) return this.world.project(gx, gy, h);
     const { margin, cell } = boardMetrics(this.board.size);
     return [this.board.x + margin + gx * cell, this.board.y + margin + gy * cell];
   }
@@ -229,6 +268,7 @@ export class Renderer {
 
   /** Token size in cells: round portraits are a little smaller than the drawn characters. */
   unitOf(seat) {
+    if (this.theme.world3d) return 1;
     return this.theme.teams[seat].custom ? AVATAR_UNIT : TOKEN_UNIT;
   }
 
@@ -257,7 +297,7 @@ export class Renderer {
     for (const g of groups.values()) {
       const n = g.length;
       if (n < 2) continue;
-      const preset = (this.theme.teams[g[0].seat].custom ? AVATAR_STACKS : STACKS)[n];
+      const preset = (this.theme.teams[g[0].seat].custom && !this.theme.world3d ? AVATAR_STACKS : STACKS)[n];
       g.forEach((tk, i) => {
         if (preset) {
           tk.gx += preset.at[i][0];
@@ -323,7 +363,7 @@ export class Renderer {
       const tk = this.tok(this.movable.seat, k);
       const [x, y] = this.toPx(tk.x, tk.y);
       const u = cell * this.unitOf(tk.seat) * tk.scale;
-      const d = Math.hypot(px - x, py - (y - u * 0.25));
+      const d = Math.hypot(px - x, py - (this.w3 ? y : y - u * 0.25));
       if (d < Math.max(26, u * 0.85) && d < bestD) {
         bestD = d;
         best = k;
@@ -358,6 +398,23 @@ export class Renderer {
     });
   }
 
+  /** A star tile or the home triangle: where a token dances. */
+  isDanceSpot(tk) {
+    if (tk.pos === HOME_POS) return true;
+    return tk.pos >= 0 && tk.pos <= LAST_TRACK_POS && STAR_CELLS.includes(absIndex(this.cornerOf(tk.seat), tk.pos));
+  }
+
+  /** Does moving to relative position `pos` end on a star tile (a safe house)? */
+  landsOnStar(seat, pos) {
+    return pos >= 0 && pos <= LAST_TRACK_POS && STAR_CELLS.includes(absIndex(this.cornerOf(seat), pos));
+  }
+
+  /** What a landing leaves behind: dust on the flat board, a biome effect on the 3D one. */
+  land(tk, mode, count = 6) {
+    if (this.w3) this.world.landFx(tk, mode);
+    else this.dust(tk, count);
+  }
+
   async playExit(seat, k, onLand) {
     const tk = this.tok(seat, k);
     tk.busy = true;
@@ -365,7 +422,7 @@ export class Renderer {
     const [x1, y1] = pointOf(this.cornerOf(seat), 0, k);
     const { x: x0, y: y0, scale: s0 } = tk;
     // leaving the yard takes a 6, so it goes in the character's fast mode
-    const tier = tierFor(6, fastModeOf(this.theme.teams[seat], k));
+    const tier = tierFor(6, fastModeOf(this.theme.teams[seat], k), baseModeOf(this.theme.teams[seat], k));
     steer(tk.gait, x1 - x0, y1 - y0);
     travel(tk.gait, tier);
     this.moveFx(tk, tier, 1);
@@ -380,9 +437,9 @@ export class Renderer {
     tk.lift = 0;
     travel(tk.gait, null);
     this.squash(tk, 0.26);
-    this.dust(tk, 8);
+    this.land(tk, 'run', 8);
     const [px, py] = this.toPx(tk.x, tk.y);
-    this.fx.ring(px, py, { color: this.theme.teams[seat].shades.light, r1: this.cell * 1.3, life: 0.4, width: 3 });
+    if (!this.w3) this.fx.ring(px, py, { color: this.theme.teams[seat].shades.light, r1: this.cell * 1.3, life: 0.4, width: 3 });
     if (onLand) onLand();
     tk.busy = false;
   }
@@ -395,7 +452,9 @@ export class Renderer {
   async playWalk(seat, k, from, to, onStep, dice = 3) {
     const tk = this.tok(seat, k);
     const corner = this.cornerOf(seat);
-    const tier = tierFor(dice, fastModeOf(this.theme.teams[seat], k));
+    const team = this.theme.teams[seat];
+    const tier = tierFor(dice, fastModeOf(team, k), baseModeOf(team, k));
+    const prof = animalOf(team, k); // an animal of the wildlife realm, or null
     const g = tk.gait;
     const n = Math.max(1, to - from);
     tk.busy = true;
@@ -413,13 +472,16 @@ export class Renderer {
         tk.x = lerp(x0, x1, e);
         tk.y = lerp(y0, y1, e);
         tk.scale = lerp(s0, s1, e);
-        if (tier.mode === 'fly') {
+        if (prof && prof.hop) {
+          // frogs and grasshoppers jump from cell to cell, higher and longer when they sprint
+          tk.lift = Math.sin(q * Math.PI) * (tier.mode === 'run' ? 1 : 0.45 + 0.25 * tier.speed);
+        } else if (tier.mode === 'fly') {
           // climb over the first stretch, glide, come down on the last
           const t = (i + q) / n;
           const edge = clamp(Math.min(t, 1 - t) * 4, 0, 1);
-          tk.lift = 0.95 * edge * edge * (3 - 2 * edge);
-        } else if (tier.mode === 'swim') {
-          tk.lift = 0;
+          tk.lift = (prof ? 0.5 : 0.95) * edge * edge * (3 - 2 * edge);
+        } else if (tier.mode === 'swim' || prof) {
+          tk.lift = 0; // swimmers arch and dive inside their own animation; walkers use their legs
         } else if (tier.mode === 'run') {
           tk.lift = Math.sin(q * Math.PI) * 0.3;
         } else {
@@ -428,8 +490,14 @@ export class Renderer {
       });
       tk.lift = 0;
       if (last) {
-        this.squash(tk, tier.mode === 'fly' ? 0.3 : 0.2);
-        this.dust(tk, tier.mode === 'swim' ? 3 : 6);
+        this.squash(tk, prof && !prof.hop ? 0.06 : tier.mode === 'fly' ? 0.3 : 0.2);
+        this.land(tk, tier.mode, tier.mode === 'swim' ? 3 : 6);
+        // a safe house: a short dance on arrival, and a gentler one for as long as it stays
+        if (this.landsOnStar(seat, p)) {
+          g.danceBoost = this.quality === 'high' ? 1.5 : 0.8;
+          g.note = 0;
+          if (this.w3) this.world.celebrate(tk.x, tk.y, this.theme.teams[seat].shades.light);
+        }
       }
       if (onStep) onStep(p - from, last);
     }
@@ -439,6 +507,10 @@ export class Renderer {
 
   /** The marks a gait leaves behind, once per cell: dust, wind, wake or bubbles. */
   moveFx(tk, tier, i) {
+    if (this.w3) {
+      this.world.moveFx(tk, tier);
+      return;
+    }
     if (this.quality !== 'high' && tier.mode === 'walk') return;
     const cell = this.cell;
     const [x, y] = this.toPx(tk.x, tk.y);
@@ -488,7 +560,7 @@ export class Renderer {
     tk.mood = 'sad';
     tk.moodT = 2;
     this.squash(tk, 0.3);
-    this.dust(tk, 8);
+    this.land(tk, 'walk', 8);
     tk.busy = false;
   }
 
@@ -499,8 +571,10 @@ export class Renderer {
     const fxT = this.theme.fx;
     if (onHit) onHit();
     this.shake(9);
-    this.fx.ring(px, py, { color: '#ffffff', r1: cell * 2.4, life: 0.45, width: 5 });
-    this.fx.ring(px, py, { color: this.theme.teams[e.seat].shades.light, r1: cell * 1.6, life: 0.6, width: 3 });
+    if (!this.w3) {
+      this.fx.ring(px, py, { color: '#ffffff', r1: cell * 2.4, life: 0.45, width: 5 });
+      this.fx.ring(px, py, { color: this.theme.teams[e.seat].shades.light, r1: cell * 1.6, life: 0.6, width: 3 });
+    }
     this.fx.burst(px, py, { count: 26, colors: fxT.sparks, speed: [90, 340], life: [0.4, 0.9], size: [3, 7], gravity: 120 });
     this.fx.burst(px, py, { count: 12, colors: fxT.sparks, speed: [60, 240], life: [0.5, 1], size: [4, 8], shape: 'star', gravity: 200 });
     if (this.quality !== 'high') this.fx.word(px, py - cell * 1.1, fxT.capture, { font: this.theme.font, size: Math.max(26, cell * 1.5), color: this.theme.ui.accent });
@@ -509,7 +583,13 @@ export class Renderer {
     const jobs = e.victims.map((v) => this.flyToYard(v.seat, v.k));
     const teamA = this.theme.teams[e.seat];
     if (teamA.custom) {
-      this.powerFx(teamA.members[e.k].power, px, py, e.seat);
+      const power = teamA.members[e.k].power;
+      if (this.w3 && ['splash', 'claw', 'gust', 'leaf'].includes(power)) {
+        this.world.captureFx(power, atk.x, atk.y); // a 3D wave, slash, gust or leaf burst
+        this.shake(8);
+      } else {
+        this.powerFx(power, px, py, e.seat);
+      }
       const v = e.victims[0];
       const vm = this.theme.teams[v.seat].members[v.k];
       jobs.push(this.playCameo(e.seat, teamA.members[e.k].name, { k: e.k, sub: 'knocked out', victim: { seat: v.seat, k: v.k, name: vm.name, extra: e.victims.length - 1 } }));
@@ -633,6 +713,7 @@ export class Renderer {
     this.fx.burst(px, py, { count: 30, colors: [shades.light, shades.pale, '#ffffff', ...fxT.sparks], speed: [80, 300], life: [0.6, 1.2], size: [3, 7], gravity: 180, angle: -Math.PI / 2, spread: Math.PI * 1.3 });
     this.fx.burst(px, py, { count: 14, colors: fxT.sparks, speed: [60, 260], life: [0.7, 1.3], size: [4, 8], shape: this.theme.id === 'pirate' ? 'coin' : 'star', gravity: 260, angle: -Math.PI / 2, spread: Math.PI });
     if (this.quality !== 'high') this.fx.word(px, py - cell * 1.2, fxT.home, { font: this.theme.font, size: Math.max(22, cell * 1.2), color: '#ffffff' });
+    if (this.w3) this.world.celebrate(tk.x, tk.y, shades.light);
     this.setMood(seat, 'cheer', 2);
     // arriving in the safe house: a full dance, then a gentler one that keeps going
     tk.busy = true;
@@ -880,7 +961,7 @@ export class Renderer {
     }
     // the gait pose: lean, stride squash, turning, dancing (see gait.js)
     const G = tk.gait;
-    tickGait(G, dt, tk.pos === HOME_POS);
+    tickGait(G, dt, this.isDanceSpot(tk));
     const pose = poseOf(G, this.time, !team.custom);
     lift += pose.up * (u / cell);
     const feetY = y + cell * 0.36 * tk.scale;
@@ -1112,7 +1193,47 @@ export class Renderer {
     if (vTeam) line(c.victim.name + (c.victim.extra > 0 ? ` +${c.victim.extra}` : '') + '!', hgt * 0.34, hgt * 0.28, '#ffffff');
   }
 
+  /** Ease tokens toward their resting places and let moods wear off. */
+  stepTokens(dtReal) {
+    const f = 1 - Math.exp(-dtReal * 14 * Math.max(1, this.speed));
+    for (const tk of this.tokens) {
+      if (!tk.busy) {
+        tk.x += (tk.tx - tk.x) * f;
+        tk.y += (tk.ty - tk.y) * f;
+        tk.scale += (tk.ts - tk.scale) * f;
+      }
+      if (tk.moodT > 0 && tk.moodT < 90) {
+        tk.moodT -= dtReal;
+        if (tk.moodT <= 0) tk.mood = tk.pos === HOME_POS ? 'happy' : 'idle';
+      }
+      tk.flap = Math.max(0, tk.flap - dtReal * 3);
+    }
+  }
+
+  /** The 3D board and animals, then the speech bubbles on top. */
+  drawWorld(ctx, dtReal) {
+    const w = this.world;
+    w.ensure(this);
+    this.stepTokens(dtReal);
+    w.update(this, dtReal);
+    if (!w.render(ctx)) return;
+    for (let i = this.bubbles.length - 1; i >= 0; i--) {
+      const bb = this.bubbles[i];
+      bb.life += dtReal;
+      if (bb.life >= bb.max) {
+        this.bubbles.splice(i, 1);
+        continue;
+      }
+      const [x, y] = w.project(bb.tk.x, bb.tk.y, bb.tk.lift + 1.35);
+      this.drawBubble(ctx, x, y, bb);
+    }
+  }
+
   drawGame(ctx, dtReal) {
+    if (this.w3) {
+      this.drawWorld(ctx, dtReal);
+      return;
+    }
     if (!this.ensureBoardLayer()) return;
     const b = this.board;
     const { margin, cell } = boardMetrics(b.size);
@@ -1170,19 +1291,7 @@ export class Renderer {
     }
 
     // tokens, back to front
-    const f = 1 - Math.exp(-dtReal * 14 * Math.max(1, this.speed));
-    for (const tk of this.tokens) {
-      if (!tk.busy) {
-        tk.x += (tk.tx - tk.x) * f;
-        tk.y += (tk.ty - tk.y) * f;
-        tk.scale += (tk.ts - tk.scale) * f;
-      }
-      if (tk.moodT > 0 && tk.moodT < 90) {
-        tk.moodT -= dtReal;
-        if (tk.moodT <= 0) tk.mood = tk.pos === HOME_POS ? 'happy' : 'idle';
-      }
-      tk.flap = Math.max(0, tk.flap - dtReal * 3);
-    }
+    this.stepTokens(dtReal);
     const order = this.tokens.slice().sort((p, q) => (p.busy - q.busy) || (p.y - q.y) || (p.x - q.x));
     for (const tk of order) this.drawToken(ctx, tk, dtReal);
 
@@ -1205,6 +1314,7 @@ export class Renderer {
     this.last = now;
     this.time += dtReal;
     this.frameNo++;
+    this.w3 = this.useWorld();
     if (!this.paused) this.tweens.update(dtReal * this.speed);
     this.fx.update(dtReal);
 

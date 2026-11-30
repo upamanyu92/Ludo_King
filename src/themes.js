@@ -178,9 +178,31 @@ export const THEMES = {
     music: { bpm: 108, root: 45, scale: [0, 2, 3, 5, 7, 8, 10], chords: [0, 5, 3, 4], pad: 'sawtooth', lead: 'square', swing: 0 },
     sound: { hop: 'pop', capture: 'punch' },
   },
+  // Wildlife & Aquatic: sixteen animals in four biomes (public/themes/wildlife).
+  // This realm plays on the 3D board; each animal has its own gait (see animals.js).
+  wildlife: {
+    id: 'wildlife',
+    look: 'wildlife',
+    world3d: true,
+    name: 'Wildlife & Aquatic',
+    genre: '3D animal adventure',
+    blurb: 'Dolphins swim, lions run, macaws fly and frogs hop. Sixteen animals race home in 3D.',
+    font: UI_FONT,
+    rev: 0,
+    teams: [],
+    ui: { bg: ['#0c3a4a', '#1a6247'], ink: '#f3fff6', soft: '#a8d8c8', panel: '#114a4f', edge: '#2f8f7a', accent: '#ffd166', accentInk: '#1d2a12' },
+    board: {
+      frame: ['#8a5d33', '#4a2f17'], rim: '#ffd166', base: '#2f6b52', tile: ['#fbf3dd', '#f1e6c6'], tileEdge: '#c9b98b',
+      line: '#8a6a2f', star: '#ffc531', centre: '#2f6b52', flat: false, glow: true, radius: 0.12,
+    },
+    dice: { face: '#ffffff', edge: '#cfe9de', pip: '#12404a', glow: '#ffd166' },
+    fx: { capture: 'GOTCHA!', home: 'SAFE!', six: 'SIX!', sparks: ['#ffd166', '#ffffff', '#7fe3ff', '#9be85a'], additive: false },
+    music: { bpm: 92, root: 52, scale: [0, 2, 4, 5, 7, 9, 11], chords: [0, 4, 5, 3], pad: 'sine', lead: 'triangle', swing: 0.1 },
+    sound: { hop: 'wood', capture: 'splash' },
+  },
 };
 
-export const THEME_IDS = ['space', 'wizard', 'pirate', 'hero', 'custom', 'legends'];
+export const THEME_IDS = ['wildlife', 'space', 'wizard', 'pirate', 'hero', 'custom', 'legends'];
 export const UI_FONT_STACK = UI_FONT;
 export const getTheme = (id) => THEMES[id] || THEMES.space;
 

@@ -1,5 +1,7 @@
 // A CSS 3D die. One element is shared by all players and is moved into the
-// active player's plate.
+// active player's plate. In 3D realms a three.js die (dice3d.js) takes the
+// cube's place, and the CSS cube stays as the fallback.
+import { Dice3D } from './dice3d.js';
 
 const PIPS = {
   1: [4],
@@ -40,7 +42,46 @@ export class Dice {
     this.body = el.querySelector('.dice-body');
     this.value = 1;
     this.rot = [0, 0];
+    this.gl = null;
     this.setState('idle');
+  }
+
+  /** Called when the realm changes: use the 3D die in 3D realms, with the realm's colours. */
+  setLook(theme) {
+    const want = !!(theme && theme.world3d);
+    if (want && !this.gl && Dice3D.supported()) {
+      const g = new Dice3D(this.body);
+      if (g.ok) {
+        g.onLost = () => delete this.el.dataset.gl;
+        this.gl = g;
+      }
+    }
+    if (want && this.gl && this.gl.ok && !this.gl.lost) {
+      this.el.dataset.gl = '1';
+      this.gl.look(theme.dice);
+      this.gl.set(this.value);
+    } else {
+      delete this.el.dataset.gl;
+    }
+  }
+
+  get is3d() {
+    return !!(this.el.dataset.gl && this.gl && this.gl.ok && !this.gl.lost);
+  }
+
+  /** The hop and squash of the whole die as it lands. */
+  bounce(ms) {
+    if (!this.body.animate) return;
+    this.body.animate(
+      [
+        { transform: 'translateY(0) scale(1)', offset: 0 },
+        { transform: 'translateY(-70%) scale(1.12)', offset: 0.28 },
+        { transform: 'translateY(0) scale(0.96)', offset: 0.6 },
+        { transform: 'translateY(-22%) scale(1.03)', offset: 0.78 },
+        { transform: 'translateY(0) scale(1)', offset: 1 },
+      ],
+      { duration: ms, easing: 'ease-out' }
+    );
   }
 
   /** 'idle' | 'ready' | 'rolling' | 'shown' */
@@ -64,6 +105,13 @@ export class Dice {
     this.setState('rolling');
     this.value = value;
     this.el.setAttribute('aria-label', 'Dice');
+    if (this.is3d) {
+      this.bounce(ms);
+      return this.gl.roll(value, ms).then(() => {
+        this.setState('shown');
+        this.el.setAttribute('aria-label', `Dice shows ${value}`);
+      });
+    }
     const [fx, fy] = FACE[value];
     const from = this.rot;
     const turnsX = 720 + 360 * Math.floor(Math.random() * 2);
@@ -83,16 +131,7 @@ export class Dice {
     const spin = this.cube.animate([{ transform: t(from) }, { transform: t(to) }], {
       duration: ms, easing: 'cubic-bezier(.17,.84,.35,1)', fill: 'forwards',
     });
-    this.body.animate(
-      [
-        { transform: 'translateY(0) scale(1)', offset: 0 },
-        { transform: 'translateY(-70%) scale(1.12)', offset: 0.28 },
-        { transform: 'translateY(0) scale(0.96)', offset: 0.6 },
-        { transform: 'translateY(-22%) scale(1.03)', offset: 0.78 },
-        { transform: 'translateY(0) scale(1)', offset: 1 },
-      ],
-      { duration: ms, easing: 'ease-out' }
-    );
+    this.bounce(ms);
     return new Promise((resolve) => {
       let settled = false;
       const end = () => {
