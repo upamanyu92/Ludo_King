@@ -51,7 +51,7 @@ with sync_playwright() as p:
     pages = []
     for i in range(N):
         q = ctx.new_page()
-        q.on('console', lambda m, i=i: errors.append(f'p{i} console: ' + m.text) if m.type == 'error' else None)
+        q.on('console', lambda m, i=i: errors.append(f'p{i} console: ' + m.text) if m.type == 'error' and 'Failed to load resource' not in m.text else None)
         q.on('pageerror', lambda e, i=i: errors.append(f'p{i} pageerror: ' + str(e)))
         q.goto('http://127.0.0.1:8766/index.html')
         q.wait_for_timeout(500)

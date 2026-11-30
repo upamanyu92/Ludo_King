@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="Gale Queen, Elemental / Lightning, Wild Talents">
+<defs><radialGradient id="bg" cx=".5" cy=".3" r=".85"><stop offset="0" stop-color="#97bdfa"/><stop offset="1" stop-color="#183e7b"/></radialGradient></defs>
+<rect width="256" height="256" fill="url(#bg)"/>
+<path d="M128 118L348.0 118.0L345.3 152.4ZM128 118L306.0 247.3L283.6 273.6ZM128 118L196.0 327.2L162.4 335.3ZM128 118L60.0 327.2L28.1 314.0ZM128 118L-50.0 247.3L-68.0 217.9ZM128 118L-92.0 118.0L-89.3 83.6ZM128 118L-50.0 -11.3L-27.6 -37.6ZM128 118L60.0 -91.2L93.6 -99.3ZM128 118L196.0 -91.2L227.9 -78.0ZM128 118L306.0 -11.3L324.0 18.1Z" fill="#fff" opacity=".12"/>
+<path d="M66 112Q40 168 56 200L200 200Q216 168 190 112Z" fill="#f2f4ff" stroke="#1d1233" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M16 256C16 206 58 188 128 188C198 188 240 206 240 256Z" fill="#2f7bf5" stroke="#1d1233" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M96 188 L128 222 L160 188" fill="#8be9ff" stroke="#1d1233" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M134 206l-20 24h14l-6 22 22-28h-14z" fill="#8be9ff" stroke="#1d1233" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="106" y="156" width="44" height="40" rx="14" fill="#774a2e" stroke="#1d1233" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="82" cy="124" r="11" fill="#8a5636" stroke="#1d1233" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/><circle cx="174" cy="124" r="11" fill="#8a5636" stroke="#1d1233" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<ellipse cx="128" cy="118" rx="48" ry="54" fill="#8a5636" stroke="#1d1233" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M80 114Q84 58 128 58Q172 58 176 114Q150 84 128 88Q106 84 80 114Z" fill="#f2f4ff" stroke="#1d1233" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<ellipse cx="108" cy="120" rx="11" ry="10" fill="#fff" stroke="#1d1233" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><circle cx="108" cy="120" r="8" fill="#bfefff"/><ellipse cx="148" cy="120" rx="11" ry="10" fill="#fff" stroke="#1d1233" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><circle cx="148" cy="120" r="8" fill="#bfefff"/>
+<path d="M94 102L120 106M162 102L136 106" stroke="#fff" stroke-width="6" stroke-linecap="round"/>
+<path d="M124 134Q128 140 132 134" fill="none" stroke="#5a3823" stroke-width="4" stroke-linecap="round"/>
+<path d="M108 152Q128 166 148 152" fill="none" stroke="#1d1233" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

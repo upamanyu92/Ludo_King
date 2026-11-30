@@ -379,9 +379,12 @@ export class Game {
         } else {
           ui.setStatus(`${this.label(e.seat)} sent ${e.victims.map((v) => this.label(v.seat)).join(' and ')} back to the yard.`);
         }
+        // heroes capture with their own power: its sound, and its vibration unless this phone's player was hit
+        const power = this.custom ? this.app.renderer.theme.teams[e.seat].members[e.k].power : null;
         await renderer.playCapture(e, () => {
-          sound.play('capture');
-          haptics.fire(hitMe ? 'hit' : 'capture');
+          if (power) sound.play('power', power);
+          else sound.play('capture');
+          haptics.fire(hitMe ? 'hit' : power ? `power_${power}` : 'capture');
         });
       } else if (e.type === 'home') {
         sound.play('home');

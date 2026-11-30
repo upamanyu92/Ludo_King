@@ -8,8 +8,9 @@ import { Haptics } from './haptics.js';
 import { Dice } from './dice.js';
 import { UI, SEATS_FOR } from './ui.js';
 import { Game } from './game.js';
-import { getTheme, THEME_IDS, TEAM_IDS, setCustomPack, assignCustomTeams, customOrder } from './themes.js';
-import { loadPack } from './pack.js';
+import { getTheme, THEME_IDS, TEAM_IDS, setCustomPack, assignCustomTeams, customOrder, isPackTheme } from './themes.js';
+import { loadPack, PACK_IDS } from './pack.js';
+import { loadEdits, loadPortraits } from './edits.js';
 import { Link, BluetoothTransport, TabTransport, isNativeApp } from './net.js';
 
 const canvas = document.getElementById('scene');
@@ -39,16 +40,27 @@ const app = {
     this.loadCustomPack();
   },
 
-  /** Pick up teams.json and the avatars (including a person's own PNG or WebP files). */
+  /**
+   * Pick up each hero pack: teams.json and the avatars (including a person's own
+   * PNG or WebP files), with the names, quips and gallery portraits saved on this phone.
+   */
   async loadCustomPack() {
-    try {
-      setCustomPack(await loadPack());
-    } catch (err) {
-      console.warn('Custom Hero Teams pack could not be loaded', err);
-      return;
-    }
+    await Promise.all(PACK_IDS.map((id) => this.reloadPack(id, false)));
     this.ui.buildRealmPickers();
     this.setTheme(this.settings.get('theme'));
+  },
+
+  async reloadPack(id, refresh = true) {
+    try {
+      setCustomPack(await loadPack(id, loadEdits(id), await loadPortraits(id)), id);
+    } catch (err) {
+      console.warn(`The ${id} hero pack could not be loaded`, err);
+      return;
+    }
+    if (!refresh) return;
+    this.ui.buildRealmPickers();
+    this.setTheme(this.settings.get('theme'));
+    if (this.ui.screen === 'setup') this.ui.renderSetup();
   },
 
   /** Choose which team plays in each seat (Custom Hero Teams). */
@@ -297,11 +309,11 @@ const app = {
       const peer = info.peers ? info.peers[used.indexOf(seat) - 1] : null;
       return { kind: 'remote', name, peer: peer ? peer.id : undefined };
     });
-    if (!link.isHost && info.theme === 'custom') {
-      // the host plays Custom Hero Teams: use the same teams in the same seats
+    if (!link.isHost && isPackTheme(info.theme)) {
+      // the host plays a hero theme: use the same theme and the same teams in the same seats
       assignCustomTeams(info.teams);
       this.settings.set('teams', customOrder());
-      this.setTheme('custom');
+      this.setTheme(info.theme);
     }
     // Each board is turned so that the player's own corner is nearest.
     this.startGame({ seats, level: 'normal', link, local }, null, (4 - local) % 4);

@@ -1,0 +1,442 @@
+{
+  "version": 1,
+  "packName": "Hero Legends",
+  "teams": [
+    {
+      "teamId": "red",
+      "teamName": "Steel Vanguard",
+      "primaryColor": "#e5384f",
+      "accentColor": "#ffd166",
+      "teamLogo": "avatars/logo-red.svg",
+      "members": [
+        {
+          "id": "red-1",
+          "name": "Arc Marshal",
+          "role": "Leader / Tech",
+          "power": "blast",
+          "avatar": "avatars/red-1.svg",
+          "lines": {
+            "rollSix": [
+              "Power at one hundred!",
+              "Six! Systems green."
+            ],
+            "capture": [
+              "Arc blast, direct hit!",
+              "Target neutralised."
+            ],
+            "captured": [
+              "Armour breached!",
+              "Rerouting power..."
+            ],
+            "home": [
+              "Base secured.",
+              "Mission accomplished."
+            ]
+          }
+        },
+        {
+          "id": "red-2",
+          "name": "Bastion Prime",
+          "role": "Tactician / Shield",
+          "power": "shock",
+          "avatar": "avatars/red-2.svg",
+          "lines": {
+            "rollSix": [
+              "Plan is working.",
+              "Six! Hold formation."
+            ],
+            "capture": [
+              "Shield wall!",
+              "Outflanked!"
+            ],
+            "captured": [
+              "Fall back!",
+              "Regroup, team!"
+            ],
+            "home": [
+              "Line held.",
+              "Safe and sound."
+            ]
+          }
+        },
+        {
+          "id": "red-3",
+          "name": "Stormhammer",
+          "role": "Heavy / Lightning",
+          "power": "lightning",
+          "avatar": "avatars/red-3.svg",
+          "lines": {
+            "rollSix": [
+              "By the sky, six!",
+              "Thunder rolls!"
+            ],
+            "capture": [
+              "Feel the thunder!",
+              "Struck down!"
+            ],
+            "captured": [
+              "A mighty blow!",
+              "I have been humbled."
+            ],
+            "home": [
+              "To the hall!",
+              "Home at last!"
+            ]
+          }
+        },
+        {
+          "id": "red-4",
+          "name": "Gargantus",
+          "role": "Tank / Smash",
+          "power": "shock",
+          "avatar": "avatars/red-4.svg",
+          "lines": {
+            "rollSix": [
+              "SIX! GARGANTUS HAPPY!",
+              "Big number!"
+            ],
+            "capture": [
+              "SMASH!",
+              "Gargantus squish!"
+            ],
+            "captured": [
+              "Ow! Gargantus angry!",
+              "Grr..."
+            ],
+            "home": [
+              "Gargantus home!",
+              "Nap time."
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "teamId": "blue",
+      "teamName": "Wild Talents",
+      "primaryColor": "#2f7bf5",
+      "accentColor": "#8be9ff",
+      "teamLogo": "avatars/logo-blue.svg",
+      "members": [
+        {
+          "id": "blue-1",
+          "name": "Razorback",
+          "role": "Striker / Claws",
+          "power": "slash",
+          "avatar": "avatars/blue-1.svg",
+          "lines": {
+            "rollSix": [
+              "Sharp roll!",
+              "Six! Snikt-snack."
+            ],
+            "capture": [
+              "Sliced!",
+              "Claws out, you are out!"
+            ],
+            "captured": [
+              "Just a scratch.",
+              "Heals fast, hurts more."
+            ],
+            "home": [
+              "Back to the den.",
+              "Sheathed and safe."
+            ]
+          }
+        },
+        {
+          "id": "blue-2",
+          "name": "Captain Visor",
+          "role": "Leader / Optic Blast",
+          "power": "blast",
+          "avatar": "avatars/blue-2.svg",
+          "lines": {
+            "rollSix": [
+              "Good vision, good roll!",
+              "Six! Eyes front."
+            ],
+            "capture": [
+              "Beam on target!",
+              "Focus fire!"
+            ],
+            "captured": [
+              "Visor cracked!",
+              "Seeing stars."
+            ],
+            "home": [
+              "Squad is home.",
+              "Eyes on the finish!"
+            ]
+          }
+        },
+        {
+          "id": "blue-3",
+          "name": "Gale Queen",
+          "role": "Elemental / Lightning",
+          "power": "lightning",
+          "avatar": "avatars/blue-3.svg",
+          "lines": {
+            "rollSix": [
+              "The winds favour me!",
+              "Six! Storm rising."
+            ],
+            "capture": [
+              "Struck by lightning!",
+              "Blown away!"
+            ],
+            "captured": [
+              "Clouds darken.",
+              "The sky weeps."
+            ],
+            "home": [
+              "Calm skies ahead.",
+              "Return to the clouds."
+            ]
+          }
+        },
+        {
+          "id": "blue-4",
+          "name": "Psyra",
+          "role": "Telekinetic / Firebird",
+          "power": "psychic",
+          "avatar": "avatars/blue-4.svg",
+          "lines": {
+            "rollSix": [
+              "I saw that six coming.",
+              "Mind over dice."
+            ],
+            "capture": [
+              "Mind blast!",
+              "Thrown across the board!"
+            ],
+            "captured": [
+              "My thoughts scatter...",
+              "Phoenix will rise."
+            ],
+            "home": [
+              "Reborn at home!",
+              "Peace of mind."
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "teamId": "green",
+      "teamName": "Star Rovers",
+      "primaryColor": "#2fb86a",
+      "accentColor": "#d6f56b",
+      "teamLogo": "avatars/logo-green.svg",
+      "members": [
+        {
+          "id": "green-1",
+          "name": "Cosmo Rogue",
+          "role": "Leader / Blasters",
+          "power": "blast",
+          "avatar": "avatars/green-1.svg",
+          "lines": {
+            "rollSix": [
+              "Lucky six, baby!",
+              "Six! Cue the music."
+            ],
+            "capture": [
+              "Pew pew!",
+              "Blasted outta here!"
+            ],
+            "captured": [
+              "Plan B, folks!",
+              "Ow, my dignity!"
+            ],
+            "home": [
+              "Dance party at home!",
+              "Nailed it."
+            ]
+          }
+        },
+        {
+          "id": "green-2",
+          "name": "Sable Edge",
+          "role": "Striker / Blade",
+          "power": "slash",
+          "avatar": "avatars/green-2.svg",
+          "lines": {
+            "rollSix": [
+              "As expected.",
+              "Six. Precise."
+            ],
+            "capture": [
+              "One clean cut.",
+              "Edge wins."
+            ],
+            "captured": [
+              "A wound. Nothing more.",
+              "I will return."
+            ],
+            "home": [
+              "Mission done.",
+              "Silent finish."
+            ]
+          }
+        },
+        {
+          "id": "green-3",
+          "name": "Timberon",
+          "role": "Tank / Roots",
+          "power": "roots",
+          "avatar": "avatars/green-3.svg",
+          "lines": {
+            "rollSix": [
+              "I am six!",
+              "Timber! Six!"
+            ],
+            "capture": [
+              "I am rooted!",
+              "Branch slam!"
+            ],
+            "captured": [
+              "I am... sap.",
+              "Leaf me alone..."
+            ],
+            "home": [
+              "I am home.",
+              "Planted at last."
+            ]
+          }
+        },
+        {
+          "id": "green-4",
+          "name": "Fuse",
+          "role": "Tech / Explosives",
+          "power": "blast",
+          "avatar": "avatars/green-4.svg",
+          "lines": {
+            "rollSix": [
+              "Boom! A six!",
+              "Counting down to six!"
+            ],
+            "capture": [
+              "Kaboom!",
+              "Surprise delivery!"
+            ],
+            "captured": [
+              "Short fuse!",
+              "That was not in the plan!"
+            ],
+            "home": [
+              "Nothing exploded!",
+              "Safe and sparkly."
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "teamId": "yellow",
+      "teamName": "Spark Street Crew",
+      "primaryColor": "#f5b82e",
+      "accentColor": "#5a3fd1",
+      "teamLogo": "avatars/logo-yellow.svg",
+      "members": [
+        {
+          "id": "yellow-1",
+          "name": "Silkrunner",
+          "role": "Agile / Webs",
+          "power": "web",
+          "avatar": "avatars/yellow-1.svg",
+          "lines": {
+            "rollSix": [
+              "Swinging in with a six!",
+              "Six! Thwip!"
+            ],
+            "capture": [
+              "Caught in my web!",
+              "Stuck on you!"
+            ],
+            "captured": [
+              "Tangled up!",
+              "Web snapped!"
+            ],
+            "home": [
+              "Home sweet rooftop.",
+              "Swung home!"
+            ]
+          }
+        },
+        {
+          "id": "yellow-2",
+          "name": "Nightstitch",
+          "role": "Stealth / Venom Strike",
+          "power": "venom",
+          "avatar": "avatars/yellow-2.svg",
+          "lines": {
+            "rollSix": [
+              "Silent six.",
+              "You never saw it."
+            ],
+            "capture": [
+              "Venom strike!",
+              "Shadow sting!"
+            ],
+            "captured": [
+              "Spotted!",
+              "Cover blown."
+            ],
+            "home": [
+              "Vanished home.",
+              "Back in the shadows."
+            ]
+          }
+        },
+        {
+          "id": "yellow-3",
+          "name": "Cinder Kid",
+          "role": "Striker / Flame",
+          "power": "flame",
+          "avatar": "avatars/yellow-3.svg",
+          "lines": {
+            "rollSix": [
+              "Flame on, six!",
+              "Six! Hot streak!"
+            ],
+            "capture": [
+              "Burn bright!",
+              "Too hot to handle!"
+            ],
+            "captured": [
+              "Fizzled out...",
+              "Doused!"
+            ],
+            "home": [
+              "Warm welcome!",
+              "Fully fired up!"
+            ]
+          }
+        },
+        {
+          "id": "yellow-4",
+          "name": "Rockjaw",
+          "role": "Tank / Clobber",
+          "power": "shock",
+          "avatar": "avatars/yellow-4.svg",
+          "lines": {
+            "rollSix": [
+              "It is clobbering time, six!",
+              "Solid six."
+            ],
+            "capture": [
+              "Clobbered!",
+              "Rock and roll!"
+            ],
+            "captured": [
+              "Ow, my pebbles!",
+              "Cracked..."
+            ],
+            "home": [
+              "Rock solid finish.",
+              "Home, grumbling."
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

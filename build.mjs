@@ -27,38 +27,43 @@ for (const f of FONTS) {
   );
 }
 
-// The Custom Hero Teams pack: teams.json and every picture beside it are built
-// into the page, so a single html file still has all its heroes. The same
-// folder is also copied next to index.html, where the game looks for edited
-// files first.
-const packDir = r('public', 'themes', 'custom-teams');
+// The hero packs (Custom Hero Teams and Hero Legends): each teams.json and every
+// picture beside it are built into the page, so a single html file still has all
+// its heroes. The same folders are also copied next to index.html, where the
+// game looks for edited files first.
 const MIME = { '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp' };
-let packJson = 'null';
-try {
-  packJson = JSON.stringify(JSON.parse(await readFile(path.join(packDir, 'teams.json'), 'utf8')));
-} catch (err) {
-  console.warn('public/themes/custom-teams/teams.json is missing or not valid JSON; using the plain defaults.', err.message);
-}
-const packFiles = {};
-let packBytes = 0;
-try {
-  for (const name of await readdir(path.join(packDir, 'avatars'))) {
-    const mime = MIME[path.extname(name).toLowerCase()];
-    if (!mime) continue;
-    const data = await readFile(path.join(packDir, 'avatars', name));
-    packBytes += data.length;
-    if (packBytes > 1.5 * 1024 * 1024) {
-      console.warn(`Skipped ${name}: the built-in avatars would be over 1.5 MB. It is still loaded from the avatars folder.`);
-      continue;
-    }
-    packFiles['avatars/' + name] = `data:${mime};base64,${data.toString('base64')}`;
+const PACK_FOLDERS = { custom: 'custom-teams', legends: 'hero-legends' };
+const packs = {};
+for (const [id, folder] of Object.entries(PACK_FOLDERS)) {
+  const packDir = r('public', 'themes', folder);
+  let json = null;
+  try {
+    json = JSON.parse(await readFile(path.join(packDir, 'teams.json'), 'utf8'));
+  } catch (err) {
+    console.warn(`public/themes/${folder}/teams.json is missing or not valid JSON; using the plain defaults.`, err.message);
   }
-} catch {
-  /* no avatars folder: the game falls back to initials */
+  const files = {};
+  let bytes = 0;
+  try {
+    for (const name of await readdir(path.join(packDir, 'avatars'))) {
+      const mime = MIME[path.extname(name).toLowerCase()];
+      if (!mime) continue;
+      const data = await readFile(path.join(packDir, 'avatars', name));
+      bytes += data.length;
+      if (bytes > 1.5 * 1024 * 1024) {
+        console.warn(`Skipped ${name}: the built-in avatars of ${folder} would be over 1.5 MB. It is still loaded from the avatars folder.`);
+        continue;
+      }
+      files['avatars/' + name] = `data:${mime};base64,${data.toString('base64')}`;
+    }
+  } catch {
+    /* no avatars folder: the game falls back to initials */
+  }
+  packs[id] = { json, files };
 }
 
 const js = await build({
-  define: { __PACK_JSON__: packJson, __PACK_FILES__: JSON.stringify(packFiles) },
+  define: { __PACKS__: JSON.stringify(packs) },
   entryPoints: [r('src/main.js')],
   bundle: true,
   format: 'iife',

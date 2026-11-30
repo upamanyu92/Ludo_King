@@ -446,6 +446,7 @@ export class Renderer {
     const jobs = e.victims.map((v) => this.flyToYard(v.seat, v.k));
     const teamA = this.theme.teams[e.seat];
     if (teamA.custom) {
+      this.powerFx(teamA.members[e.k].power, px, py, e.seat);
       const v = e.victims[0];
       const vm = this.theme.teams[v.seat].members[v.k];
       jobs.push(this.playCameo(e.seat, teamA.members[e.k].name, { k: e.k, sub: 'knocked out', victim: { seat: v.seat, k: v.k, name: vm.name, extra: e.victims.length - 1 } }));
@@ -453,6 +454,110 @@ export class Renderer {
       jobs.push(this.playCameo(e.seat, fxT.capture));
     }
     await Promise.all(jobs);
+  }
+
+  /**
+   * The capture effect of a hero's power, played where the capture happened.
+   * lightning: sky bolts and a white flash   web: threads and a web
+   * flame: fire and smoke   blast: a beam and a bright burst   slash: three claw cuts
+   * roots: vines and leaves   psychic: rings pulled inward   venom: drips and bubbles
+   * shock: a heavy ground slam with rubble
+   */
+  powerFx(power, px, py, seat) {
+    const cell = this.cell;
+    const fx = this.fx;
+    const team = this.theme.teams[seat];
+    const sh = team.shades;
+    const accent = team.accent || sh.light;
+    const [bx, by] = this.toPx(7.5, 7.5);
+    const toward = Math.atan2(by - py, bx - px);
+    const from = (dist, spread = 0) => [px + Math.cos(toward + spread) * dist, py + Math.sin(toward + spread) * dist];
+    switch (power) {
+      case 'lightning': {
+        fx.flash('#eaf6ff', { alpha: 0.65, life: 0.24 });
+        for (let i = 0; i < 3; i++) fx.bolt(px + rand(-cell, cell), py - cell * rand(4, 6), px + rand(-0.2, 0.2) * cell, py, { color: '#8fd3ff', core: '#ffffff', width: 4 - i, life: 0.45, jag: cell * 0.45, step: cell * 0.5 });
+        fx.burst(px, py, { count: 18, colors: ['#ffffff', '#bfe9ff', '#ffe36b'], speed: [120, 380], life: [0.3, 0.7], size: [2, 5], shape: 'star', gravity: 60 });
+        this.shake(11);
+        break;
+      }
+      case 'web': {
+        const r = cell * 2.1;
+        for (let i = 0; i < 10; i++) {
+          const a = (i / 10) * TAU;
+          fx.line([[px, py], [px + Math.cos(a) * r, py + Math.sin(a) * r]], { color: '#ffffff', core: '#f4f6ff', width: 2, life: 0.9, grow: 0.18, glow: false });
+        }
+        for (const k of [0.45, 0.8, 1.1]) {
+          const pts = [];
+          for (let i = 0; i <= 10; i++) {
+            const a = (i / 10) * TAU;
+            const rr = r * k * (i % 2 ? 0.9 : 1);
+            pts.push([px + Math.cos(a) * rr, py + Math.sin(a) * rr]);
+          }
+          fx.line(pts, { color: '#ffffff', core: '#f4f6ff', width: 2, life: 0.9, grow: 0.3, glow: false });
+        }
+        fx.burst(px, py, { count: 12, colors: ['#ffffff', accent], speed: [60, 200], life: [0.4, 0.8], size: [2, 4], gravity: 0 });
+        this.shake(6);
+        break;
+      }
+      case 'flame': {
+        fx.burst(px, py, { count: 34, colors: ['#ff7a1f', '#ffb52e', '#ffe36b', '#ff4d2e'], speed: [60, 260], life: [0.5, 1.1], size: [5, 11], gravity: -170, drag: 1.2, angle: -Math.PI / 2, spread: Math.PI * 1.2 });
+        fx.burst(px, py, { count: 10, colors: ['#4a3a3a', '#6b5a5a'], speed: [20, 90], life: [0.8, 1.4], size: [8, 14], gravity: -60, shape: 'smoke', angle: -Math.PI / 2, spread: Math.PI, grow: 14 });
+        fx.ring(px, py, { color: '#ffb52e', r1: cell * 2.2, life: 0.5, width: 6 });
+        fx.flash('#ff8a2e', { alpha: 0.28, life: 0.3 });
+        this.shake(7);
+        break;
+      }
+      case 'blast': {
+        const [sx, sy] = from(cell * 4.2);
+        fx.line([[sx, sy], [px, py]], { color: accent, core: '#ffffff', width: cell * 0.34, life: 0.38, grow: 0.22 });
+        fx.ring(px, py, { color: accent, r0: 2, r1: cell * 2.6, life: 0.5, width: 8 });
+        fx.burst(px, py, { count: 22, colors: [accent, '#ffffff'], speed: [100, 380], life: [0.3, 0.7], size: [3, 7], gravity: 30 });
+        fx.flash('#ffffff', { alpha: 0.4, life: 0.16 });
+        this.shake(9);
+        break;
+      }
+      case 'slash': {
+        for (let i = 0; i < 3; i++) {
+          const off = (i - 1) * cell * 0.5;
+          fx.line([[px - cell * 1.1 + off, py - cell * 1.3], [px + cell * 1.1 + off, py + cell * 1.3]], { color: '#ffffff', core: accent, width: 7, life: 0.5, grow: 0.2 });
+        }
+        fx.burst(px, py, { count: 14, colors: ['#ffffff', '#ffd9d9'], speed: [100, 300], life: [0.3, 0.6], size: [2, 4], gravity: 80 });
+        this.shake(8);
+        break;
+      }
+      case 'roots': {
+        for (let i = 0; i < 5; i++) {
+          const a = -Math.PI / 2 + rand(-1.2, 1.2);
+          fx.bolt(px + rand(-cell, cell) * 0.6, py + cell * 1.4, px + Math.cos(a) * cell * 1.6, py + Math.sin(a) * cell * 1.8, { color: '#3d8f3d', core: '#8bd14f', width: 5, life: 0.8, grow: 0.35, jag: cell * 0.3, step: cell * 0.45 });
+        }
+        fx.burst(px, py, { count: 18, colors: ['#4fa04a', '#8bd14f', '#d6f56b'], speed: [60, 220], life: [0.6, 1.1], size: [4, 7], shape: 'square', gravity: 160 });
+        this.shake(8);
+        break;
+      }
+      case 'psychic': {
+        for (let i = 0; i < 3; i++) fx.ring(px, py, { color: i % 2 ? '#ffcf4d' : '#d58cff', r0: cell * (3.2 - i * 0.5), r1: cell * 0.4, life: 0.5 + i * 0.12, width: 5 });
+        fx.ring(px, py, { color: '#ffffff', r0: 4, r1: cell * 2.6, life: 0.55, width: 4 });
+        fx.burst(px, py, { count: 16, colors: ['#d58cff', '#ffcf4d', '#ffffff'], speed: [40, 180], life: [0.7, 1.3], size: [3, 6], shape: 'star', gravity: -80 });
+        fx.flash('#c79bff', { alpha: 0.25, life: 0.3 });
+        this.shake(5);
+        break;
+      }
+      case 'venom': {
+        fx.burst(px, py, { count: 20, colors: ['#9be85a', '#c37bff', '#6a2fb0'], speed: [50, 220], life: [0.6, 1.2], size: [4, 8], gravity: 320 });
+        fx.burst(px, py, { count: 10, colors: ['#9be85a', '#ffffff'], speed: [30, 120], life: [0.8, 1.4], size: [5, 9], shape: 'bubble', gravity: -70 });
+        fx.ring(px, py, { color: '#9be85a', r1: cell * 2, life: 0.55, width: 5 });
+        fx.line([[px - cell * 0.9, py - cell * 1.1], [px, py]], { color: '#9be85a', core: '#e9ffd0', width: 4, life: 0.4, grow: 0.25 });
+        this.shake(6);
+        break;
+      }
+      default: { // shock: a heavy slam
+        fx.ring(px, py, { color: '#ffffff', r1: cell * 3.2, life: 0.55, width: 10 });
+        fx.ring(px, py, { color: accent, r1: cell * 2.2, life: 0.7, width: 6 });
+        fx.burst(px, py, { count: 16, colors: ['#8a7f73', '#b5aba0', '#6b6258'], speed: [90, 300], life: [0.5, 1], size: [3, 7], shape: 'square', gravity: 520 });
+        fx.burst(px, py, { count: 8, colors: ['#d9d2c8'], speed: [30, 120], life: [0.7, 1.2], size: [8, 14], shape: 'smoke', gravity: -20, grow: 12 });
+        this.shake(15);
+      }
+    }
   }
 
   async playHome(seat, k) {
@@ -979,8 +1084,8 @@ export class Renderer {
         this.fx.confetti(this.w, [sh.main, sh.light, '#ffffff', ...this.theme.fx.sparks], 44);
       }
     }
-    this.fx.draw(ctx);
     if (this.scene === 'game') this.drawCameo(ctx);
+    this.fx.draw(ctx, this.w, this.h);
     if (this.frameNo % 2 === 0) this.drawPortraits(dtReal * 2);
   }
 }

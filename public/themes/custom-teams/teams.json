@@ -14,6 +14,7 @@
           "name": "Captain Blaze",
           "role": "Leader",
           "avatar": "avatars/red-1.svg",
+          "power": "blast",
           "lines": {
             "rollSix": [
               "Blaze it up!",
@@ -38,6 +39,7 @@
           "name": "Bulwark",
           "role": "Tank",
           "avatar": "avatars/red-2.svg",
+          "power": "shock",
           "lines": {
             "rollSix": [
               "Full steam!",
@@ -62,6 +64,7 @@
           "name": "Scarlet Dash",
           "role": "Striker",
           "avatar": "avatars/red-3.svg",
+          "power": "slash",
           "lines": {
             "rollSix": [
               "Too fast!",
@@ -86,6 +89,7 @@
           "name": "Circuit",
           "role": "Tech",
           "avatar": "avatars/red-4.svg",
+          "power": "lightning",
           "lines": {
             "rollSix": [
               "Lucky number detected.",
@@ -119,6 +123,7 @@
           "name": "Admiral Tide",
           "role": "Leader",
           "avatar": "avatars/blue-1.svg",
+          "power": "blast",
           "lines": {
             "rollSix": [
               "The tide turns!",
@@ -143,6 +148,7 @@
           "name": "Anchor",
           "role": "Tank",
           "avatar": "avatars/blue-2.svg",
+          "power": "shock",
           "lines": {
             "rollSix": [
               "Heavy luck!",
@@ -167,6 +173,7 @@
           "name": "Riptide",
           "role": "Striker",
           "avatar": "avatars/blue-3.svg",
+          "power": "slash",
           "lines": {
             "rollSix": [
               "Surging ahead!",
@@ -191,6 +198,7 @@
           "name": "Sonar",
           "role": "Tech",
           "avatar": "avatars/blue-4.svg",
+          "power": "lightning",
           "lines": {
             "rollSix": [
               "Ping! Six.",
@@ -224,6 +232,7 @@
           "name": "Warden Fern",
           "role": "Leader",
           "avatar": "avatars/green-1.svg",
+          "power": "blast",
           "lines": {
             "rollSix": [
               "Nature approves!",
@@ -248,6 +257,7 @@
           "name": "Boulder",
           "role": "Tank",
           "avatar": "avatars/green-2.svg",
+          "power": "shock",
           "lines": {
             "rollSix": [
               "Rolling six!",
@@ -272,6 +282,7 @@
           "name": "Viper",
           "role": "Striker",
           "avatar": "avatars/green-3.svg",
+          "power": "slash",
           "lines": {
             "rollSix": [
               "Sssix!",
@@ -296,6 +307,7 @@
           "name": "Patch",
           "role": "Tech",
           "avatar": "avatars/green-4.svg",
+          "power": "lightning",
           "lines": {
             "rollSix": [
               "Patch applied: six!",
@@ -329,6 +341,7 @@
           "name": "Marshal Gleam",
           "role": "Leader",
           "avatar": "avatars/yellow-1.svg",
+          "power": "blast",
           "lines": {
             "rollSix": [
               "Shine bright!",
@@ -353,6 +366,7 @@
           "name": "Gong",
           "role": "Tank",
           "avatar": "avatars/yellow-2.svg",
+          "power": "shock",
           "lines": {
             "rollSix": [
               "BONG! Six!",
@@ -377,6 +391,7 @@
           "name": "Flare",
           "role": "Striker",
           "avatar": "avatars/yellow-3.svg",
+          "power": "slash",
           "lines": {
             "rollSix": [
               "Spark of six!",
@@ -401,6 +416,7 @@
           "name": "Volt",
           "role": "Tech",
           "avatar": "avatars/yellow-4.svg",
+          "power": "lightning",
           "lines": {
             "rollSix": [
               "Charged six!",

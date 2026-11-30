@@ -38,6 +38,8 @@ export class Fx {
     this.parts = [];
     this.rings = [];
     this.words = [];
+    this.lines = [];
+    this.flashes = [];
     this.quality = 'high';
     this.additive = true;
   }
@@ -50,6 +52,8 @@ export class Fx {
     this.parts.length = 0;
     this.rings.length = 0;
     this.words.length = 0;
+    this.lines.length = 0;
+    this.flashes.length = 0;
   }
 
   /**
@@ -89,6 +93,37 @@ export class Fx {
 
   ring(x, y, o = {}) {
     this.rings.push({ x, y, life: 0, max: o.life ?? 0.5, r0: o.r0 ?? 4, r1: o.r1 ?? 60, color: o.color || '#ffffff', width: o.width ?? 4 });
+  }
+
+  /**
+   * A line that fades out. With `grow` it is drawn from its start to its end in
+   * the first part of its life, like a bolt or a thread shooting out.
+   */
+  line(pts, o = {}) {
+    this.lines.push({ pts, life: 0, max: o.life ?? 0.4, color: o.color || '#ffffff', core: o.core || '#ffffff', width: o.width ?? 4, grow: o.grow ?? 0.3, glow: o.glow !== false });
+  }
+
+  /** A jagged line from one point to another (lightning, roots). */
+  bolt(x1, y1, x2, y2, o = {}) {
+    const len = Math.hypot(x2 - x1, y2 - y1) || 1;
+    const segs = Math.max(3, Math.round(len / (o.step ?? 22)));
+    const nx = -(y2 - y1) / len;
+    const ny = (x2 - x1) / len;
+    const amp = o.jag ?? 14;
+    const pts = [[x1, y1]];
+    for (let i = 1; i < segs; i++) {
+      const t = i / segs;
+      const j = rand(-amp, amp);
+      pts.push([x1 + (x2 - x1) * t + nx * j, y1 + (y2 - y1) * t + ny * j]);
+    }
+    pts.push([x2, y2]);
+    this.line(pts, o);
+  }
+
+  /** A full-screen colour wash that fades quickly. */
+  flash(color, o = {}) {
+    if (this.quality !== 'high' && !o.always) return;
+    this.flashes.push({ color, life: 0, max: o.life ?? 0.22, alpha: o.alpha ?? 0.7 });
   }
 
   word(x, y, text, o = {}) {
@@ -142,9 +177,40 @@ export class Fx {
       w.life += dt;
       if (w.life >= w.max) this.words.splice(i, 1);
     }
+    for (let i = this.lines.length - 1; i >= 0; i--) {
+      const l = this.lines[i];
+      l.life += dt;
+      if (l.life >= l.max) this.lines.splice(i, 1);
+    }
+    for (let i = this.flashes.length - 1; i >= 0; i--) {
+      const f = this.flashes[i];
+      f.life += dt;
+      if (f.life >= f.max) this.flashes.splice(i, 1);
+    }
   }
 
-  draw(ctx) {
+  /** Stroke a polyline from its start up to a fraction (0..1) of its length. */
+  strokePath(ctx, pts, frac) {
+    let total = 0;
+    for (let i = 1; i < pts.length; i++) total += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+    let left = total * frac;
+    ctx.beginPath();
+    ctx.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 1; i < pts.length && left > 0; i++) {
+      const seg = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+      if (seg <= left) {
+        ctx.lineTo(pts[i][0], pts[i][1]);
+        left -= seg;
+      } else {
+        const t = left / (seg || 1);
+        ctx.lineTo(pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * t, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * t);
+        left = 0;
+      }
+    }
+    ctx.stroke();
+  }
+
+  draw(ctx, viewW = 0, viewH = 0) {
     // glows first, blended additively on dark themes
     const add = this.additive && this.quality === 'high';
     if (add) ctx.globalCompositeOperation = 'lighter';
@@ -231,6 +297,33 @@ export class Fx {
       ctx.beginPath();
       ctx.arc(r.x, r.y, r.r0 + (r.r1 - r.r0) * k, 0, TAU);
       ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+
+    for (const l of this.lines) {
+      const k = l.life / l.max;
+      const frac = l.grow > 0 ? Math.min(1, k / l.grow) : 1;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.globalAlpha = clamp(1 - Math.max(0, (k - l.grow) / (1 - l.grow + 0.001)));
+      if (l.glow) {
+        ctx.strokeStyle = l.color;
+        ctx.globalAlpha *= 0.5;
+        ctx.lineWidth = l.width * 2.6;
+        this.strokePath(ctx, l.pts, frac);
+        ctx.globalAlpha = clamp(1 - Math.max(0, (k - l.grow) / (1 - l.grow + 0.001)));
+      }
+      ctx.strokeStyle = l.core;
+      ctx.lineWidth = l.width;
+      this.strokePath(ctx, l.pts, frac);
+    }
+    ctx.globalAlpha = 1;
+
+    for (const f of this.flashes) {
+      const k = f.life / f.max;
+      ctx.globalAlpha = clamp(f.alpha * (1 - k) * (1 - k));
+      ctx.fillStyle = f.color;
+      ctx.fillRect(-20, -20, (viewW || ctx.canvas.width) + 40, (viewH || ctx.canvas.height) + 40);
     }
     ctx.globalAlpha = 1;
 

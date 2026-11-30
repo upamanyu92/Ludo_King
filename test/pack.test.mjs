@@ -61,3 +61,96 @@ test('only a permutation of the four team ids is accepted as a seat assignment',
   assert.deepEqual(cleanAssignment(null), TEAM_SEAT_ORDER);
   assert.deepEqual(cleanAssignment(['red']), TEAM_SEAT_ORDER);
 });
+
+import { POWERS, applyEdits, cleanEdits, isPackId, PACK_IDS } from '../src/pack.js';
+import { centerSquare } from '../src/edits.js';
+
+test('a hero keeps a known power and falls back to one when it is missing or wrong', () => {
+  const raw = { teams: [{ teamId: 'red', members: [{ name: 'A', power: 'flame' }, { name: 'B', power: 'laser-eyes' }, { name: 'C' }] }] };
+  const pack = normalizePack(raw);
+  const powers = pack.teams.red.members.map((m) => m.power);
+  assert.equal(powers[0], 'flame');
+  for (const p of powers) assert.ok(POWERS.includes(p));
+  assert.equal(pack.teams.blue.members.length, 4);
+});
+
+test('both hero packs are known and any other id is not', () => {
+  assert.deepEqual(PACK_IDS.sort(), ['custom', 'legends']);
+  assert.ok(isPackId('legends'));
+  assert.ok(!isPackId('space'));
+  assert.ok(!isPackId('toString'));
+});
+
+test('saved edits are cleaned: strings only, trimmed, capped, known teams only', () => {
+  const e = cleanEdits({
+    teams: { red: { name: '  Iron Crew  ' }, purple: { name: 'Nope' }, blue: { name: 42 } },
+    members: {
+      'red-1': { name: 'X'.repeat(80), lines: { rollSix: ['  Six!  ', '', 7, 'L'.repeat(60)], capture: 'not a list', home: ['a', 'b', 'c', 'd', 'e', 'f', 'g'] } },
+      'red-2': { name: '   ' },
+      'bad': null,
+    },
+  });
+  assert.deepEqual(Object.keys(e.teams), ['red']);
+  assert.equal(e.teams.red.name, 'Iron Crew');
+  assert.equal(e.members['red-1'].name.length, 24);
+  assert.deepEqual(e.members['red-1'].lines.rollSix, ['Six!', 'L'.repeat(34)]);
+  assert.ok(!('capture' in e.members['red-1'].lines));
+  assert.equal(e.members['red-1'].lines.home.length, 6);
+  assert.ok(!('red-2' in e.members));
+  assert.deepEqual(cleanEdits(null), { teams: {}, members: {} });
+  assert.deepEqual(cleanEdits('junk'), { teams: {}, members: {} });
+});
+
+test('edits are laid over a pack and the originals are remembered for reset', () => {
+  const pack = normalizePack({ teams: [{ teamId: 'red', teamName: 'Steel', members: [{ id: 'red-1', name: 'Arc', lines: { rollSix: ['Six!'] } }] }] });
+  applyEdits(pack, { teams: { red: { name: 'Rust' } }, members: { 'red-1': { name: 'Bolt', lines: { rollSix: ['Zap!', 'Zip!'] } }, 'ghost-9': { name: 'Nobody' } } });
+  const red = pack.teams.red;
+  assert.equal(red.teamName, 'Rust');
+  assert.equal(red.baseName, 'Steel');
+  assert.equal(red.members[0].name, 'Bolt');
+  assert.deepEqual(red.members[0].lines.rollSix, ['Zap!', 'Zip!']);
+  assert.equal(red.members[0].base.name, 'Arc');
+  assert.deepEqual(red.members[0].base.lines.rollSix, ['Six!']);
+  assert.ok(red.members[0].edited);
+  assert.ok(!red.members[1].edited);
+});
+
+test('the portrait crop takes the middle square of any picture', () => {
+  assert.deepEqual(centerSquare(1000, 600), { sx: 200, sy: 0, side: 600 });
+  assert.deepEqual(centerSquare(600, 1000), { sx: 0, sy: 200, side: 600 });
+  assert.deepEqual(centerSquare(500, 500), { sx: 0, sy: 0, side: 500 });
+});
+
+const legendsDir = new URL('../public/themes/hero-legends/', import.meta.url);
+const legends = JSON.parse(await readFile(new URL('teams.json', legendsDir), 'utf8'));
+
+test('Hero Legends has sixteen distinct heroes, each with a power, a picture and short lines', async () => {
+  const pack = normalizePack(legends);
+  const files = new Set(await readdir(new URL('avatars/', legendsDir)));
+  const names = new Set();
+  let count = 0;
+  for (const team of Object.values(pack.teams)) {
+    assert.equal(team.members.length, 4);
+    assert.ok(files.has(team.teamLogo.replace('avatars/', '')), `${team.teamName} logo exists`);
+    for (const m of team.members) {
+      count++;
+      names.add(m.name.toLowerCase());
+      assert.ok(POWERS.includes(m.power), `${m.name} has a known power`);
+      assert.ok(files.has(m.avatar.replace('avatars/', '')), `${m.name} picture exists`);
+      for (const kind of ['rollSix', 'capture', 'captured', 'home']) {
+        assert.ok(m.lines[kind].length >= 1, `${m.name} has ${kind} lines`);
+        for (const line of m.lines[kind]) assert.ok(line.length <= 34, `${m.name}: "${line}" fits a bubble`);
+      }
+    }
+  }
+  assert.equal(count, 16);
+  assert.equal(names.size, 16);
+});
+
+test('Hero Legends uses original names, never the names of existing franchise characters', () => {
+  const blocked = ['iron man', 'captain america', 'thor', 'hulk', 'wolverine', 'cyclops', 'storm', 'jean grey', 'phoenix', 'star-lord', 'gamora', 'groot', 'rocket', 'spider-man', 'miles morales', 'human torch', 'the thing', 'avengers', 'x-men', 'guardians', 'fantastic four', 'marvel'];
+  const text = JSON.stringify(legends).toLowerCase();
+  const names = Object.values(normalizePack(legends).teams).flatMap((t) => [t.teamName, ...t.members.map((m) => m.name)]).map((n) => n.toLowerCase());
+  for (const b of blocked) assert.ok(!names.includes(b), `${b} is not a hero or team name`);
+  for (const b of ['marvel', 'avengers', 'x-men', 'spider-man', 'iron man']) assert.ok(!text.includes(b), `${b} appears nowhere in the pack`);
+});

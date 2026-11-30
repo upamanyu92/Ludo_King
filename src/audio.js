@@ -240,6 +240,64 @@ export class Sound {
     this.tone({ f: 105, f2: 48, dur: 0.26, vol: 0.34 });
   }
 
+  /**
+   * The capture sound of a hero power. Short, soft and low in level: the same
+   * quiet thud sits under every one so the game's loudness stays even.
+   */
+  power(kind = 'shock') {
+    const rnd = (a, b) => a + Math.random() * (b - a);
+    switch (kind) {
+      case 'lightning':
+        this.noise({ dur: 0.09, vol: 0.14, kind: 'highpass', f: 4200, f2: 1800 });
+        this.tone({ type: 'sawtooth', f: 1900, f2: 220, dur: 0.18, vol: 0.05, lp: 3000 });
+        this.tone({ f: 90, f2: 48, dur: 0.32, vol: 0.14 });
+        break;
+      case 'web':
+        this.tone({ type: 'sine', f: 480, f2: 1700, dur: 0.08, vol: 0.09 });
+        this.noise({ dur: 0.06, vol: 0.05, f: 3200, q: 2 });
+        this.tone({ type: 'triangle', f: 1300, f2: 900, t: 0.09, dur: 0.1, vol: 0.04 });
+        this.tone({ f: 100, f2: 60, dur: 0.16, vol: 0.1 });
+        break;
+      case 'flame':
+        this.noise({ dur: 0.45, vol: 0.13, kind: 'lowpass', f: 1000, f2: 280 });
+        for (let i = 0; i < 4; i++) this.noise({ t: rnd(0.05, 0.4), dur: 0.03, vol: 0.06, f: rnd(2200, 4200), q: 3 });
+        this.tone({ f: 95, f2: 55, dur: 0.24, vol: 0.12 });
+        break;
+      case 'blast':
+        this.tone({ type: 'square', f: 900, f2: 140, dur: 0.22, vol: 0.06, lp: 2400 });
+        this.noise({ dur: 0.07, vol: 0.1, kind: 'highpass', f: 2400 });
+        this.tone({ f: 80, f2: 44, dur: 0.3, vol: 0.18 });
+        break;
+      case 'slash':
+        [0, 0.07, 0.14].forEach((t) => {
+          this.noise({ t, dur: 0.08, vol: 0.09, kind: 'highpass', f: 3400, f2: 6200 });
+          this.tone({ type: 'triangle', f: 1800, f2: 900, t, dur: 0.07, vol: 0.035 });
+        });
+        this.tone({ f: 110, f2: 62, t: 0.14, dur: 0.16, vol: 0.1 });
+        break;
+      case 'roots':
+        this.noise({ dur: 0.42, vol: 0.1, kind: 'lowpass', f: 420, f2: 950, q: 0.8 });
+        this.tone({ type: 'triangle', f: 110, f2: 170, dur: 0.3, vol: 0.1 });
+        for (let i = 0; i < 3; i++) this.noise({ t: rnd(0.05, 0.35), dur: 0.03, vol: 0.06, f: rnd(900, 1600), q: 4 });
+        break;
+      case 'psychic':
+        this.tone({ type: 'sine', f: 620, f2: 300, dur: 0.42, vol: 0.06, attack: 0.08 });
+        [0, 4].forEach((s, i) => this.bell(this.note(s) + 36, i * 0.09, 0.05, 0.5));
+        this.tone({ f: 90, f2: 55, dur: 0.22, vol: 0.09 });
+        break;
+      case 'venom':
+        this.noise({ dur: 0.32, vol: 0.05, kind: 'highpass', f: 5200 });
+        [0.03, 0.13, 0.24].forEach((t) => this.tone({ type: 'sine', f: rnd(380, 520), f2: rnd(700, 900), t, dur: 0.06, vol: 0.05 }));
+        this.tone({ type: 'sine', f: 300, f2: 120, dur: 0.34, vol: 0.08 });
+        this.tone({ f: 95, f2: 55, dur: 0.2, vol: 0.1 });
+        break;
+      default: // shock
+        this.tone({ f: 90, f2: 38, dur: 0.46, vol: 0.3 });
+        this.noise({ dur: 0.34, vol: 0.18, kind: 'lowpass', f: 650, f2: 150 });
+        this.noise({ dur: 0.05, vol: 0.12, kind: 'highpass', f: 1800 });
+    }
+  }
+
   home() {
     const base = this.note(0) + 24;
     [0, 4, 7, 12, 16].forEach((s, i) => this.bell(base + s, i * 0.08, 0.09, 0.6));

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="Gargantus, Tank / Smash, Steel Vanguard">
+<defs><radialGradient id="bg" cx=".5" cy=".3" r=".85"><stop offset="0" stop-color="#f29ca7"/><stop offset="1" stop-color="#731c28"/></radialGradient></defs>
+<rect width="256" height="256" fill="url(#bg)"/>
+<path d="M128 118L348.0 118.0L345.3 152.4ZM128 118L306.0 247.3L283.6 273.6ZM128 118L196.0 327.2L162.4 335.3ZM128 118L60.0 327.2L28.1 314.0ZM128 118L-50.0 247.3L-68.0 217.9ZM128 118L-92.0 118.0L-89.3 83.6ZM128 118L-50.0 -11.3L-27.6 -37.6ZM128 118L60.0 -91.2L93.6 -99.3ZM128 118L196.0 -91.2L227.9 -78.0ZM128 118L306.0 -11.3L324.0 18.1Z" fill="#fff" opacity=".12"/>
+<path d="M-8 256C-8 198 34 182 128 182C222 182 264 198 264 256Z" fill="#e5384f" stroke="#1d1233" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M96 188 L128 222 L160 188" fill="#ffd166" stroke="#1d1233" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M110 210h36v20c0 14-10 22-18 26-8-4-18-12-18-26z" fill="#ffd166" stroke="#1d1233" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="106" y="156" width="44" height="40" rx="14" fill="#858fa3" stroke="#1d1233" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="74" cy="124" r="11" fill="#9ba6bd" stroke="#1d1233" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/><circle cx="182" cy="124" r="11" fill="#9ba6bd" stroke="#1d1233" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<ellipse cx="128" cy="118" rx="56" ry="52" fill="#9ba6bd" stroke="#1d1233" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M80 96L176 96" stroke="#6d7484" stroke-width="10" stroke-linecap="round"/>
+<ellipse cx="106" cy="116" rx="9" ry="8" fill="#fff" stroke="#1d1233" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><circle cx="108" cy="117" r="5.5" fill="#1d1233"/><circle cx="110" cy="115" r="1.8" fill="#fff"/><ellipse cx="150" cy="116" rx="9" ry="8" fill="#fff" stroke="#1d1233" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><circle cx="152" cy="117" r="5.5" fill="#1d1233"/><circle cx="154" cy="115" r="1.8" fill="#fff"/>
+<path d="M88 96L118 108M168 96L138 108" stroke="#1d1233" stroke-width="8" stroke-linecap="round"/>
+<path d="M100 148Q128 140 156 148L150 164L106 164Z" fill="#fff" stroke="#1d1233" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><path d="M114 148v16M128 146v18M142 148v16" stroke="#1d1233" stroke-width="3"/>
+</svg>

@@ -10,4 +10,4 @@ into `avatars/`, then run `npm run build` from the project root.
   `capture`, `captured` and `home`.
 - Colours are `#rgb` or `#rrggbb`.
 
-Full notes are in the project README under "Custom Hero Teams".
+Each member also takes a `power` (blast, lightning, flame, web, slash, roots, psychic, venom or shock). Full notes are in the project README under "Hero Legends and Custom Hero Teams".

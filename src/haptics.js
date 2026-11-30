@@ -3,7 +3,7 @@
 // API. iPhones have no such API, so there a hidden switch control is toggled
 // instead, which makes recent versions of iOS give a light tick.
 
-const PATTERNS = {
+export const PATTERNS = {
   tap: 8,
   roll: [10, 45, 10, 45, 10, 60, 14],
   land: 18,
@@ -19,6 +19,16 @@ const PATTERNS = {
   lose: [130],
   error: [30, 40, 30],
   link: [20, 40, 20],
+  // one feel per hero power, played when that hero captures
+  power_lightning: [8, 20, 8, 20, 60],
+  power_web: [12, 40, 12],
+  power_flame: [20, 30, 20, 30, 20, 30, 20],
+  power_blast: [70, 30, 25],
+  power_slash: [10, 25, 10, 25, 10],
+  power_roots: [25, 35, 45, 35, 60],
+  power_psychic: [15, 60, 15, 60, 40],
+  power_venom: [14, 30, 14, 30, 14],
+  power_shock: [110, 50, 40],
 };
 
 export class Haptics {

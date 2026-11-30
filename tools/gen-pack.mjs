@@ -91,6 +91,8 @@ const mix = (a, b, t) => {
 };
 const lighten = (h, t) => mix(h, '#ffffff', t);
 const darken = (h, t) => mix(h, '#000000', t);
+// what each role does to the one it captures (see POWERS in src/pack.js)
+const POWER_BY_ROLE = { Leader: 'blast', Tank: 'shock', Striker: 'slash', Tech: 'lightning' };
 const INK = '#1d1233';
 
 function star(cx, cy, r, fill) {
@@ -221,6 +223,7 @@ if (process.argv.includes('--json')) {
         name,
         role,
         avatar: `avatars/${t.teamId}-${i + 1}.svg`,
+        power: POWER_BY_ROLE[role],
         lines: { rollSix: lines.six, capture: lines.capture, captured: lines.captured, home: lines.home },
       })),
     })),

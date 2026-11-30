@@ -2,6 +2,7 @@
 // the Bluetooth lobby. Drawing on the canvas belongs to the renderer.
 
 import { THEMES, THEME_IDS, TEAM_IDS, getTheme, customOrder } from './themes.js';
+import { loadEdits, saveEdits, savePortrait, deletePortrait, cropPortrait } from './edits.js';
 import { HOME_POS } from './board.js';
 import { clamp } from './util.js';
 
@@ -208,14 +209,22 @@ export class UI {
           roster.append(m.img ? el('img', { class: 'mini', src: m.img.src, alt: '', title: `${m.name}, ${m.role}`, style: `--team:${team.color}` })
             : el('i', { class: 'mini', title: m.name, text: m.name[0], style: `--team:${team.color}` }));
         }
-        const swap = on ? el('button', {
-          class: 'swap', type: 'button', text: 'Change team', 'aria-label': `Change the team for ${role}`,
-          onclick: () => {
-            this.app.tapFeedback();
-            this.app.cycleTeam(seat);
-          },
-        }) : null;
-        list.append(el('li', { class: 'seat custom' + (on ? '' : ' off') }, face, who, roster, swap));
+        const actions = on ? el('span', { class: 'seat-actions' },
+          el('button', {
+            class: 'swap', type: 'button', text: 'Change team', 'aria-label': `Change the team for ${role}`,
+            onclick: () => {
+              this.app.tapFeedback();
+              this.app.cycleTeam(seat);
+            },
+          }),
+          el('button', {
+            class: 'swap', type: 'button', text: 'Customize', 'aria-label': `Edit the ${team.name} team: photos, names and speech bubbles`,
+            onclick: () => {
+              this.app.tapFeedback();
+              this.openTeamEditor(seat);
+            },
+          })) : null;
+        list.append(el('li', { class: 'seat custom' + (on ? '' : ' off') }, face, who, roster, actions));
       }
       if (this.screen === 'setup') renderer.addPortrait(face, seat, 'setup');
     }
@@ -340,6 +349,139 @@ export class UI {
       p.mood = i === 0 ? 'cheer' : i === ranking.length - 1 ? 'sad' : 'idle';
       p.moodT = 600;
     }
+  }
+
+  // ------------------------------------------------------ team editor ---
+
+  /**
+   * "Customize" on the setup screen: change a team's name, each hero's name,
+   * their speech bubbles and their photo (from the device gallery, cropped to a
+   * square and kept on this phone). Nothing changes until Save.
+   */
+  openTeamEditor(seat) {
+    const theme = getTheme(this.app.settings.get('theme'));
+    const team = theme.teams[seat];
+    if (!team || !team.custom) return;
+    const packId = theme.id;
+    const teamId = team.teamId;
+    const KINDS = [['rollSix', 'When it rolls a 6'], ['capture', 'When it captures'], ['captured', 'When it is captured'], ['home', 'When it gets home']];
+    const body = $('team-body');
+    body.textContent = '';
+
+    const draft = {
+      name: team.name,
+      heroes: team.members.map((m) => ({
+        id: m.id,
+        name: m.name,
+        base: m.base,
+        lines: Object.fromEntries(KINDS.map(([kind]) => [kind, m.lines[kind].join(' | ')])),
+        photo: undefined, // undefined: keep, string: new picture, null: back to the original
+        src: m.img ? m.img.src : '',
+      })),
+    };
+
+    const field = (label, value, onInput, o = {}) => {
+      const id = `ed-${Math.random().toString(36).slice(2, 8)}`;
+      const input = el('input', { type: 'text', id, value, maxlength: o.max || 24, autocomplete: 'off', placeholder: o.placeholder || '' });
+      input.addEventListener('input', () => onInput(input.value));
+      return el('label', { class: 'ed-field', for: id }, el('span', { text: label }), input);
+    };
+
+    body.append(el('div', { class: 'ed-intro', text: `${theme.name}: ${team.name}` }));
+    body.append(field('Team name', draft.name, (v) => (draft.name = v), { max: 24, placeholder: team.baseName }));
+
+    team.members.forEach((m, i) => {
+      const h = draft.heroes[i];
+      const preview = el('span', { class: 'ed-photo', style: `--team:${team.color}` });
+      const show = (src) => {
+        h.src = src;
+        preview.textContent = '';
+        preview.append(src ? el('img', { src, alt: '' }) : el('i', { text: m.name[0] }));
+      };
+      show(h.src);
+      const file = el('input', { type: 'file', accept: 'image/*', class: 'ed-file', tabindex: '-1', 'aria-label': `Photo for ${m.name}` });
+      file.addEventListener('change', async () => {
+        const f = file.files && file.files[0];
+        file.value = '';
+        if (!f) return;
+        try {
+          h.photo = await cropPortrait(f);
+          show(h.photo);
+        } catch (err) {
+          this.toast(err && err.message ? err.message : 'That picture could not be used.');
+        }
+      });
+      const pick = el('button', { class: 'swap', type: 'button', text: 'Choose photo', 'aria-label': `Choose a photo for ${m.name}`, onclick: () => file.click() });
+      const orig = el('button', {
+        class: 'swap', type: 'button', text: 'Original', 'aria-label': `Use the original picture for ${m.name}`,
+        onclick: () => {
+          h.photo = null;
+          show(m.defaultImg ? m.defaultImg.src : '');
+        },
+      });
+      const lines = el('details', { class: 'ed-lines' }, el('summary', { text: 'Speech bubbles' }));
+      for (const [kind, label] of KINDS) {
+        lines.append(field(label, h.lines[kind], (v) => (h.lines[kind] = v), { max: 140 }));
+      }
+      lines.append(el('p', { class: 'hint', text: 'Put | between lines to give a hero several. Each line is cut at 34 letters.' }));
+      body.append(el('section', { class: 'ed-hero' },
+        el('div', { class: 'ed-top' }, preview, el('div', { class: 'ed-who' },
+          field(m.role, h.name, (v) => (h.name = v), { max: 24, placeholder: m.base.name }),
+          el('span', { class: 'ed-btns' }, pick, orig, file))),
+        lines));
+    });
+
+    body.append(el('p', { class: 'hint', text: 'Photos are cropped to a square and stay on this phone. Friends in a Bluetooth game see their own copy of these heroes.' }));
+    const save = el('button', { class: 'btn primary', type: 'button', text: 'Save team' });
+    const reset = el('button', { class: 'btn', type: 'button', text: 'Reset team to the original' });
+    let armed = false;
+    reset.addEventListener('click', async () => {
+      if (!armed) {
+        armed = true;
+        reset.textContent = 'Tap again to reset';
+        return;
+      }
+      reset.disabled = save.disabled = true;
+      const edits = loadEdits(packId);
+      delete edits.teams[teamId];
+      for (const h of draft.heroes) {
+        delete edits.members[h.id];
+        await deletePortrait(packId, h.id);
+      }
+      saveEdits(packId, edits);
+      await this.app.reloadPack(packId);
+      this.closeSheet('sheet-team');
+      this.toast('Team reset.');
+    });
+    save.addEventListener('click', async () => {
+      this.app.tapFeedback();
+      reset.disabled = save.disabled = true;
+      const edits = loadEdits(packId);
+      const name = draft.name.trim();
+      if (name && name !== team.baseName) edits.teams[teamId] = { name };
+      else delete edits.teams[teamId];
+      for (const h of draft.heroes) {
+        const e = {};
+        const nm = h.name.trim();
+        if (nm && nm !== h.base.name) e.name = nm;
+        const lines = {};
+        for (const [kind] of KINDS) {
+          const list = h.lines[kind].split('|').map((x) => x.trim()).filter(Boolean);
+          if (list.length && list.join('|') !== h.base.lines[kind].join('|')) lines[kind] = list;
+        }
+        if (Object.keys(lines).length) e.lines = lines;
+        if (Object.keys(e).length) edits.members[h.id] = e;
+        else delete edits.members[h.id];
+        if (typeof h.photo === 'string') await savePortrait(packId, h.id, h.photo);
+        else if (h.photo === null) await deletePortrait(packId, h.id);
+      }
+      saveEdits(packId, edits);
+      await this.app.reloadPack(packId);
+      this.closeSheet('sheet-team');
+      this.toast('Team saved.');
+    });
+    body.append(el('div', { class: 'stack-btns' }, save, reset));
+    this.openSheet('sheet-team');
   }
 
   // ----------------------------------------------------------- sheets ---

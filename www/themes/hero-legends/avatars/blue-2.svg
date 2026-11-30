@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="Captain Visor, Leader / Optic Blast, Wild Talents">
+<defs><radialGradient id="bg" cx=".5" cy=".3" r=".85"><stop offset="0" stop-color="#97bdfa"/><stop offset="1" stop-color="#183e7b"/></radialGradient></defs>
+<rect width="256" height="256" fill="url(#bg)"/>
+<path d="M128 118L348.0 118.0L345.3 152.4ZM128 118L306.0 247.3L283.6 273.6ZM128 118L196.0 327.2L162.4 335.3ZM128 118L60.0 327.2L28.1 314.0ZM128 118L-50.0 247.3L-68.0 217.9ZM128 118L-92.0 118.0L-89.3 83.6ZM128 118L-50.0 -11.3L-27.6 -37.6ZM128 118L60.0 -91.2L93.6 -99.3ZM128 118L196.0 -91.2L227.9 -78.0ZM128 118L306.0 -11.3L324.0 18.1Z" fill="#fff" opacity=".12"/>
+<path d="M16 256C16 206 58 188 128 188C198 188 240 206 240 256Z" fill="#2f7bf5" stroke="#1d1233" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M96 188 L128 222 L160 188" fill="#8be9ff" stroke="#1d1233" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="128" cy="228" r="17" fill="#8be9ff" stroke="#1d1233" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><circle cx="128" cy="228" r="7" fill="#fff" stroke="#1d1233" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="106" y="156" width="44" height="40" rx="14" fill="#d1b290" stroke="#1d1233" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="82" cy="124" r="11" fill="#f3cfa8" stroke="#1d1233" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/><circle cx="174" cy="124" r="11" fill="#f3cfa8" stroke="#1d1233" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<ellipse cx="128" cy="118" rx="48" ry="54" fill="#f3cfa8" stroke="#1d1233" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M80 112Q84 62 128 62Q172 62 176 112Q128 92 80 112Z" fill="#6b3a1c" stroke="#1d1233" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M70 110H186V132H70Z" fill="#661020" stroke="#1d1233" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/><path d="M84 118H172" stroke="#ff4d6d" stroke-width="10" stroke-linecap="round"/><path d="M92 118H120" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".8"/>
+<path d="M124 134Q128 140 132 134" fill="none" stroke="#9e876d" stroke-width="4" stroke-linecap="round"/>
+<path d="M108 154Q128 164 148 154" fill="none" stroke="#1d1233" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

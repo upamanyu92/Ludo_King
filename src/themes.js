@@ -2,7 +2,7 @@
 // particles and the sound. All characters are original designs.
 
 import { palette } from './util.js';
-import { TEAM_SEAT_ORDER, builtInPack, cleanAssignment, defaultAssignment } from './pack.js';
+import { TEAM_SEAT_ORDER, PACK_IDS, PACKS, builtInPack, cleanAssignment, defaultAssignment, isPackId } from './pack.js';
 
 const UI_FONT = '"Baloo 2", "Trebuchet MS", "Segoe UI", sans-serif';
 
@@ -156,15 +156,39 @@ export const THEMES = {
     music: { bpm: 100, root: 48, scale: [0, 2, 4, 5, 7, 9, 11], chords: [0, 3, 4, 0], pad: 'sawtooth', lead: 'square', swing: 0 },
     sound: { hop: 'pop', capture: 'punch' },
   },
+
+  // Sixteen original heroes in four teams (public/themes/hero-legends). Every hero
+  // has a power that shapes their capture effect.
+  legends: {
+    id: 'legends',
+    look: 'hero',
+    name: 'Hero Legends',
+    genre: 'Sixteen original heroes',
+    blurb: 'Four super teams, a different hero on every token. Each one hits with their own power.',
+    font: `"Bangers", ${UI_FONT}`,
+    rev: 0,
+    teams: [],
+    ui: { bg: ['#10163f', '#2a1048'], ink: '#fff7e0', soft: '#bfc5f2', panel: '#1a1f5c', edge: '#5560d6', accent: '#ffb82e', accentInk: '#1b1036' },
+    board: {
+      frame: ['#2a2a9c', '#150f4c'], rim: '#ffb82e', base: '#fff9e8', tile: ['#ffffff', '#f3f0ff'], tileEdge: '#141024',
+      line: '#141024', star: '#141024', centre: '#141024', flat: true, glow: false, radius: 0.08,
+    },
+    dice: { face: '#ffffff', edge: '#d7d9f5', pip: '#141024', glow: '#ffb82e' },
+    fx: { capture: 'KO!', home: 'SAFE!', six: 'SIX!', sparks: ['#ffb82e', '#ffffff', '#ff5d7a', '#5db8ff'], additive: false },
+    music: { bpm: 108, root: 45, scale: [0, 2, 3, 5, 7, 8, 10], chords: [0, 5, 3, 4], pad: 'sawtooth', lead: 'square', swing: 0 },
+    sound: { hop: 'pop', capture: 'punch' },
+  },
 };
 
-export const THEME_IDS = ['space', 'wizard', 'pirate', 'hero', 'custom'];
+export const THEME_IDS = ['space', 'wizard', 'pirate', 'hero', 'custom', 'legends'];
 export const UI_FONT_STACK = UI_FONT;
 export const getTheme = (id) => THEMES[id] || THEMES.space;
 
-// ------------------------------------------------------ custom hero teams ---
+// ------------------------------------------------------ hero pack themes ---
+// 'custom' and 'legends' are built from a pack (see pack.js). They share one
+// seating: which team colour sits in which seat.
 
-const customState = { pack: builtInPack(), order: defaultAssignment() };
+const packState = { packs: Object.fromEntries(PACK_IDS.map((id) => [id, builtInPack(id)])), order: defaultAssignment() };
 
 /** The engine speaks of out/capture/hit/home/six; the pack of rollSix/capture/captured/home. */
 function engineLines(member) {
@@ -172,16 +196,19 @@ function engineLines(member) {
   return { out: [], six: l.rollSix, capture: l.capture, hit: l.captured, home: l.home };
 }
 
-function rebuildCustom() {
-  const { pack, order } = customState;
-  const theme = THEMES.custom;
-  theme.teams = order.map((teamId) => {
+function rebuildPackTheme(id) {
+  const pack = packState.packs[id];
+  const theme = THEMES[id];
+  theme.name = pack.name || PACKS[id].name;
+  theme.teams = packState.order.map((teamId) => {
     const t = pack.teams[teamId];
     return {
       char: null,
       custom: true,
+      packId: id,
       teamId,
       name: t.teamName,
+      baseName: t.baseName || t.teamName,
       color: t.primaryColor,
       accent: t.accentColor,
       shades: palette(t.primaryColor),
@@ -195,20 +222,23 @@ function rebuildCustom() {
   theme.rev++;
 }
 
-/** Use a pack (from teams.json) for the custom theme. */
-export function setCustomPack(pack) {
-  customState.pack = pack;
-  rebuildCustom();
+/** True for the themes built from a hero pack. */
+export const isPackTheme = (id) => isPackId(id);
+
+/** Use a pack (from teams.json plus the player's edits) for one hero theme. */
+export function setCustomPack(pack, id = 'custom') {
+  packState.packs[id] = pack;
+  rebuildPackTheme(id);
 }
 
 /** Choose which team plays in each seat, as a list of four team ids. */
 export function assignCustomTeams(order) {
-  customState.order = cleanAssignment(order);
-  rebuildCustom();
+  packState.order = cleanAssignment(order);
+  for (const id of PACK_IDS) rebuildPackTheme(id);
 }
 
-export const customOrder = () => customState.order.slice();
-export const customPack = () => customState.pack;
+export const customOrder = () => packState.order.slice();
+export const customPack = (id = 'custom') => packState.packs[id];
 export const TEAM_IDS = TEAM_SEAT_ORDER;
 
-rebuildCustom();
+for (const id of PACK_IDS) rebuildPackTheme(id);
