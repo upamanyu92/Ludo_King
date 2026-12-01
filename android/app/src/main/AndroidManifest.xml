@@ -25,6 +25,10 @@
 
         </activity>
 
+        <!-- Google Play Games Services: the app id comes from res/values/games_ids.xml (see play/GAMES.md) -->
+        <meta-data android:name="com.google.android.gms.games.APP_ID" android:value="@string/app_id" />
+        <meta-data android:name="com.google.android.gms.version" android:value="@integer/google_play_services_version" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

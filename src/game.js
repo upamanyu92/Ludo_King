@@ -43,6 +43,10 @@ export class Game {
     this.lastSeat = -1;
     this.humans = this.seats.filter((s) => s.kind === 'human').length;
     this.hadPeople = this.seats.some((s) => s.kind === 'human' || s.kind === 'remote');
+    // what the people on this phone do, for the achievements (progress.js)
+    this.sixRun = 0;
+    this.tokensLost = 0;
+    this.resumed = !!resumeState;
     if (this.link) {
       const offs = [
         this.link.on('resync', (m) => {
@@ -204,6 +208,10 @@ export class Game {
       const value = await this.obtainRoll(seat, kind);
       if (this.dead) return;
       const res = E.roll(st, value);
+      if (kind === 'human') {
+        this.sixRun = value === 6 ? this.sixRun + 1 : 0;
+        this.app.progress.rolled(this.sixRun);
+      }
       await this.showRoll(seat, value, res);
       if (this.dead) return;
       if (!res.moves.length) {
@@ -392,9 +400,12 @@ export class Game {
         if (beast && renderer.landsOnStar(e.seat, e.to)) {
           sound.play('dance');
           haptics.fire('dance');
+          if (this.seats[e.seat].kind === 'human') this.app.progress.danced();
         }
       } else if (e.type === 'capture') {
         const hitMe = e.victims.some((v) => this.seats[v.seat].kind === 'human') && this.seats[e.seat].kind !== 'human';
+        if (this.seats[e.seat].kind === 'human') this.app.progress.captured(e.victims.length);
+        this.tokensLost += e.victims.filter((v) => this.seats[v.seat].kind === 'human').length;
         this.quip(e.seat, e.k, 'capture', 0.9);
         for (const v of e.victims) this.quip(v.seat, v.k, 'hit', 0.8);
         if (this.custom) {
@@ -411,6 +422,7 @@ export class Game {
           haptics.fire(hitMe ? 'hit' : power ? `power_${power}` : 'capture');
         });
       } else if (e.type === 'home') {
+        if (this.seats[e.seat].kind === 'human') this.app.progress.home();
         sound.play('home');
         haptics.fire('home');
         if (this.custom && animalOf(renderer.theme.teams[e.seat], e.k)) setTimeout(() => sound.play('dance'), 350);
@@ -472,6 +484,14 @@ export class Game {
     const winnerKind = this.seats[winner].kind;
     const localWin = winnerKind === 'human';
     const someoneLocal = this.humans > 0;
+    // one person on this phone, so a win here is theirs (pass-and-play wins do not count)
+    this.app.progress.gameEnded({
+      win: localWin && this.humans === 1,
+      turns: this.state.turnCount || 0,
+      link: !!this.link,
+      flawless: !this.resumed && this.tokensLost === 0,
+    });
+    this.app.cloudSave();
     renderer.activeSeat = -1;
     renderer.setMovable(-1, null);
     dice.setState('idle');

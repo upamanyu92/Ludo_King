@@ -513,6 +513,8 @@ input[type="range"] { width: min(46vw, 190px); accent-color: var(--accent); heig
 }
 .row:first-child { border-top: 0; }
 .row.stack { flex-direction: column; align-items: stretch; }
+.games-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.games-actions .btn { flex: 1 1 auto; min-height: 44px; }
 .row label { cursor: pointer; }
 .row .hint { font-weight: 500; margin-top: 2px; }
 

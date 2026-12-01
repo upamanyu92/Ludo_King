@@ -315,6 +315,14 @@ low graphics setting the shading pass is skipped.
 | iPhone and iPad | No vibration API. Recent iOS versions give a light tick through a fallback; older ones stay silent |
 | Desktop browsers | No |
 
+## Google Play Games Services
+
+Sign-in, 11 achievements, 2 leaderboards and a cloud save (progress and
+preferences move to a new phone) are built into the Android app, and stay off
+until the Play Games app id is added: see `play/GAMES.md`. Counting lives in
+`src/progress.js`, the bridge in `src/playgames.js`, the native side in
+`PlayGamesPlugin.java`. On the web, or before the id is set, nothing changes.
+
 ## Project layout
 
 ```
@@ -348,6 +356,8 @@ src/
   net.js         group link for up to four players: Bluetooth and browser-tab transports
   game.js        one match: turns, input, events
   ui.js          screens, plates, setup, settings, lobby
+  progress.js    achievements, leaderboard scores and the cloud save (counted on the phone)
+  playgames.js   bridge to the Play Games plugin (does nothing on the web)
   main.js        wiring
   index.html, styles.css
 public/          files copied next to index.html (the three packs, and the .glb animals in models/)

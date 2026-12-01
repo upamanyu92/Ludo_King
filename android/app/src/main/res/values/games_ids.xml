@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Google Play Games Services ids.
+  Every "unset" is filled in from Play Console: Play Games Services > Setup and management,
+  then "Get resources" for each list. See play/GAMES.md. While app_id is "unset" the game runs without Play Games.
+-->
+<resources>
+    <string name="app_id" translatable="false">unset</string>
+    <string name="package_name" translatable="false">com.upamanyu.ludorealms</string>
+
+    <string name="achievement_first_victory" translatable="false">unset</string>
+    <string name="achievement_first_capture" translatable="false">unset</string>
+    <string name="achievement_safe_at_home" translatable="false">unset</string>
+    <string name="achievement_lucky_sixes" translatable="false">unset</string>
+    <string name="achievement_flawless_win" translatable="false">unset</string>
+    <string name="achievement_better_together" translatable="false">unset</string>
+    <string name="achievement_realm_hopper" translatable="false">unset</string>
+    <string name="achievement_rising_champion" translatable="false">unset</string>
+    <string name="achievement_ludo_legend" translatable="false">unset</string>
+    <string name="achievement_token_hunter" translatable="false">unset</string>
+    <string name="achievement_happy_feet" translatable="false">unset</string>
+
+    <string name="leaderboard_total_wins" translatable="false">unset</string>
+    <string name="leaderboard_quickest_win" translatable="false">unset</string>
+</resources>

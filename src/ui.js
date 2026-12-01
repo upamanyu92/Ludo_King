@@ -5,6 +5,7 @@ import { THEMES, THEME_IDS, TEAM_IDS, getTheme, customOrder } from './themes.js'
 import { loadEdits, saveEdits, savePortrait, deletePortrait, cropPortrait } from './edits.js';
 import { HOME_POS } from './board.js';
 import { clamp } from './util.js';
+import { playGames } from './playgames.js';
 
 const $ = (id) => document.getElementById(id);
 const ORDINAL = ['1st', '2nd', '3rd', '4th'];
@@ -562,6 +563,31 @@ export class UI {
     });
     speed();
     $('haptics-note').hidden = this.app.haptics.supported;
+    $('btn-games-signin').addEventListener('click', () => {
+      this.app.tapFeedback();
+      playGames.signIn();
+    });
+    $('btn-games-achievements').addEventListener('click', () => {
+      this.app.tapFeedback();
+      playGames.showAchievements();
+    });
+    $('btn-games-leaders').addEventListener('click', () => {
+      this.app.tapFeedback();
+      playGames.showLeaderboards();
+    });
+    this.syncGames();
+  }
+
+  /** The Google Play Games row: only where the plugin is set up, and as the player's state says. */
+  syncGames() {
+    const s = playGames.state;
+    $('row-games').hidden = !playGames.ready;
+    $('btn-games-signin').hidden = s.signedIn;
+    $('btn-games-achievements').hidden = !s.signedIn;
+    $('btn-games-leaders').hidden = !s.signedIn;
+    $('games-note').textContent = s.signedIn
+      ? `Signed in${s.name ? ' as ' + s.name : ''}. Your progress is saved to your Google account.`
+      : 'Sign in to keep your progress, earn achievements and join the leaderboards.';
   }
 
   // ------------------------------------------------------ link lobby ---

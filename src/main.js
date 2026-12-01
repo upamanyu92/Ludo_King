@@ -8,6 +8,8 @@ import { Haptics } from './haptics.js';
 import { Dice } from './dice.js';
 import { UI, SEATS_FOR } from './ui.js';
 import { Game } from './game.js';
+import { Progress, SYNCED } from './progress.js';
+import { playGames } from './playgames.js';
 import { getTheme, THEME_IDS, TEAM_IDS, setCustomPack, assignCustomTeams, customOrder, isPackTheme } from './themes.js';
 import { loadPack, PACK_IDS } from './pack.js';
 import { loadEdits, loadPortraits } from './edits.js';
@@ -31,7 +33,13 @@ const app = {
     this.renderer.setSlots(document.getElementById('board-slot'), document.getElementById('stage'));
     this.applySettings();
     this.setTheme(THEME_IDS.includes(this.settings.get('theme')) ? this.settings.get('theme') : 'wildlife');
+    this.progress = new Progress({ sink: playGames });
     this.settings.onChange((key) => {
+      // a preference changed on this phone: it is newer than the cloud's, and is saved there soon
+      if (this.started && !this.restoring && SYNCED.includes(key)) {
+        this.progress.touchPrefs();
+        this.cloudSaveSoon();
+      }
       if (key === 'effects' || key === 'speed' || key === 'camera') this.applySettings();
       if (key === 'effects') this.dice.setLook(this.renderer.theme, this.settings.get('effects') !== 'low');
     });
@@ -39,6 +47,66 @@ const app = {
     this.sound.setMusicWanted(true);
     this.ui.show('home');
     this.loadCustomPack();
+    this.started = true;
+    this.startPlayGames();
+  },
+
+  // ------------------------------------------------- Google Play Games ---
+
+  /**
+   * Sign in (the plugin does it by itself when it can), and when signed in take what is
+   * earned and saved in the Google account. Does nothing on the web or before play/GAMES.md.
+   */
+  startPlayGames() {
+    playGames.onChange((s) => {
+      this.ui.syncGames();
+      if (s.signedIn && !this.cloudRead) {
+        this.cloudRead = true;
+        this.cloudRestore();
+      }
+    });
+    playGames.init().then(() => this.ui.syncGames());
+  },
+
+  async cloudRestore() {
+    const cloud = await playGames.loadSave();
+    const news = cloud ? this.progress.merge(cloud) : null;
+    this.progress.replay();
+    if (news && !(this.game && !this.game.dead)) {
+      // this is a new phone, or the cloud's settings are newer: take them, then start afresh
+      this.restoring = true;
+      let changed = false;
+      for (const [k, v] of Object.entries(news.prefs)) {
+        if (JSON.stringify(this.settings.get(k)) !== JSON.stringify(v)) {
+          this.settings.set(k, v);
+          changed = true;
+        }
+      }
+      this.restoring = false;
+      this.progress.touchPrefs(news.at);
+      if (changed) {
+        try {
+          window.location.reload();
+        } catch {
+          /* the new settings apply the next time the game opens */
+        }
+        return;
+      }
+    }
+    this.cloudSave();
+  },
+
+  cloudSaveSoon() {
+    clearTimeout(this.cloudTimer);
+    this.cloudTimer = setTimeout(() => this.cloudSave(), 4000);
+  },
+
+  /** Put the numbers and preferences in the Google account (a no-op when not signed in). */
+  cloudSave() {
+    if (!playGames.ready || !playGames.state.signedIn) return;
+    const prefs = {};
+    for (const k of SYNCED) prefs[k] = this.settings.get(k);
+    playGames.storeSave(this.progress.snapshot(prefs));
   },
 
   /**
@@ -122,6 +190,7 @@ const app = {
     this.ui.setStatus('');
     this.ui.relayout();
     this.sound.setMusicWanted(true);
+    if (game.humans > 0) this.progress.gameStarted({ theme: this.renderer.theme.id });
     game.run().catch((err) => {
       console.error(err);
       this.ui.toast('Something went wrong. Start a new game from the menu.');
