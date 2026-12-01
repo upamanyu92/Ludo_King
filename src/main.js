@@ -32,7 +32,8 @@ const app = {
     this.applySettings();
     this.setTheme(THEME_IDS.includes(this.settings.get('theme')) ? this.settings.get('theme') : 'wildlife');
     this.settings.onChange((key) => {
-      if (key === 'effects' || key === 'speed') this.applySettings();
+      if (key === 'effects' || key === 'speed' || key === 'camera') this.applySettings();
+      if (key === 'effects') this.dice.setLook(this.renderer.theme, this.settings.get('effects') !== 'low');
     });
     this.bindInput();
     this.sound.setMusicWanted(true);
@@ -81,6 +82,7 @@ const app = {
 
   applySettings() {
     this.renderer.setQuality(this.settings.get('effects'));
+    this.renderer.setCamera(this.settings.get('camera'));
     this.renderer.speed = this.settings.get('speed') === 'fast' ? 1.8 : 1;
   },
 

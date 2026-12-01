@@ -33,8 +33,14 @@ export const PATTERNS = {
   power_claw: [10, 20, 10, 20, 10, 20, 24],
   power_gust: [30, 40, 18, 40, 10],
   power_leaf: [8, 24, 8, 24, 8, 24, 30],
-  // how an animal moves: light taps while walking, quick pulses for a sprint, a double pulse for the dance
-  step: 5,
+  // how an animal moves: a soft tap on a 1, firmer with every number up to 5, a rapid burst for the sprint on a 6,
+  // a double pulse for the dance; `tick` is the die's later bounces
+  step1: 4,
+  step2: 6,
+  step3: 8,
+  step4: 11,
+  step5: [9, 16, 9],
+  tick: 6,
   sprint: [8, 14, 8, 14, 8, 14, 8, 14, 8],
   dance: [18, 50, 18],
 };
@@ -82,7 +88,7 @@ export class Haptics {
     if (!this.settings.get('haptics')) return;
     const pattern = PATTERNS[name];
     if (pattern === undefined) return;
-    if (name === 'hop' || name === 'step') {
+    if (name === 'hop' || name.startsWith('step')) {
       const now = performance.now();
       if (now - this.lastHop < 45) return;
       this.lastHop = now;

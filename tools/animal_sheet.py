@@ -5,7 +5,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 pose = sys.argv[1] if len(sys.argv) > 1 else 'idle'
 t = float(sys.argv[2]) if len(sys.argv) > 2 else 1.0
 OUT = pathlib.Path('/tmp/ludo/sheet'); OUT.mkdir(parents=True, exist_ok=True)
-subprocess.run(['npx', 'esbuild', 'tools/animal_sheet_entry.js', '--bundle', '--format=iife', f'--outfile={OUT}/sheet.js', '--log-level=error'], cwd=ROOT, check=True)
+subprocess.run(['node', 'tools/lab_build.mjs', 'tools/animal_sheet_entry.js', str(OUT / 'sheet.js')], cwd=ROOT, check=True)
 (OUT / 'sheet.html').write_text('<body style="margin:0"><canvas id=c></canvas><script src="sheet.js"></script></body>')
 errors = []
 with sync_playwright() as p:

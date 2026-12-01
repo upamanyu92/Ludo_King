@@ -188,6 +188,15 @@ export class Sound {
     }
   }
 
+  /** The die bouncing on the board: a wooden knock and a click, quieter with each bounce (i = 0, 1, 2, 3). */
+  clatter(i = 0) {
+    const v = [0.2, 0.13, 0.08, 0.04][Math.min(3, i)];
+    this.tone({ type: 'sine', f: 190 - i * 12, f2: 95, dur: 0.09, vol: v * 1.1 });
+    this.tone({ type: 'triangle', f: 520 + Math.random() * 120, f2: 300, dur: 0.045, vol: v * 0.5 });
+    this.noise({ dur: 0.03, vol: v, f: 2600 + Math.random() * 900, q: 2.5 });
+    if (i === 0) this.noise({ t: 0.02, dur: 0.07, vol: v * 0.4, kind: 'lowpass', f: 700 });
+  }
+
   land() {
     this.noise({ dur: 0.05, vol: 0.2, f: 1400, q: 2 });
     this.tone({ type: 'triangle', f: 210, f2: 150, dur: 0.11, vol: 0.2 });
@@ -238,6 +247,10 @@ export class Sound {
       case 'flutter':
         this.noise({ dur: 0.07, vol: v * 0.9, f: 2400, q: 1.5 });
         this.noise({ t: 0.05, dur: 0.06, vol: v * 0.7, f: 2000, q: 1.5 });
+        break;
+      case 'hum': // a beetle's wings: a short low buzz
+        this.tone({ type: 'sawtooth', f: rnd(150, 175), f2: rnd(185, 210), dur: 0.11, vol: v * 0.5, lp: 900 });
+        this.tone({ type: 'sawtooth', f: rnd(300, 340), dur: 0.08, vol: v * 0.2, lp: 1400 });
         break;
       case 'chitter':
         [0, 0.04, 0.08].forEach((t) => this.noise({ t, dur: 0.025, vol: v * 0.8, f: rnd(3000, 4500), q: 3 }));

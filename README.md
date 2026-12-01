@@ -19,9 +19,9 @@ app, which is what makes Bluetooth play possible.
 - **Realms.** Starfall (space saga), Spellspire (wizard academy), Coral Coast
   (pirate seas) and Metro Mighty (superhero city). A realm changes the board,
   scenery, dice, typeface, sounds, effect words and the four characters.
-- **Wildlife & Aquatic (3D).** The default realm, drawn with three.js: a tilted
-  3D board with real cast shadows, glowing safe houses, sixteen animals built
-  from code, and a 3D die. See below.
+- **Wildlife & Aquatic (3D).** The default realm, drawn with three.js as a
+  tabletop diorama: a crafted board, four miniature biomes, sixteen animated
+  animals and a die that is thrown onto the board. See below.
 - **Hero Legends.** A realm of sixteen original heroes in four teams (Steel
   Vanguard, Wild Talents, Star Rovers and Spark Street Crew), one hero per
   token. Every hero has a power that decides how a capture looks, sounds and
@@ -39,7 +39,7 @@ app, which is what makes Bluetooth play possible.
 - **Vibration.** Separate patterns for the dice, hops, captures, being
   captured, reaching home and winning.
 - **Settings.** Sound effects, volume, music, vibration, visual effects
-  (High or Balanced), speech bubbles, automatic single moves, game speed, realm.
+  (Ultra, Balanced or Low-power), camera, speech bubbles, automatic single moves, game speed, realm.
 
 ## Rules
 
@@ -185,44 +185,75 @@ Timberon!" with both portraits.
 
 ## Wildlife & Aquatic (3D)
 
-The only realm drawn with a real 3D engine (three.js, WebGL). The other realms
-stay on the 2D canvas, as before; if a phone has no WebGL the realm falls back
-to flat portrait tokens and the CSS dice.
+The only realm drawn with a real 3D engine (three.js, WebGL2). It is built as a
+tabletop diorama: a wooden table, a crafted board on it, a miniature biome in
+each yard and sixteen animals. The other realms stay on the 2D canvas.
 
-| Team | Realm | Animals | Capture effect |
+| Team | Yard | Animals | Capture effect |
 | --- | --- | --- | --- |
-| Ocean Tide (blue) | Aquatic life: a rippling pond yard | Dolphin, Orca, Sea Turtle, Manta Ray | splash wave |
-| Savanna Pride (yellow) | Savanna: swaying golden grass | Lion, Tiger, Cheetah, Brown Bear | claw slash |
-| Sky Flight (red) | Red birds: they hover above the board | Scarlet Macaw, Northern Cardinal, Red-Tailed Hawk, Crimson Flamingo | wing gust |
-| Jungle Hop (green) | Amphibians and insects: lily pads and leaves | Tree Frog, Green Butterfly, Emerald Beetle, Grasshopper | leaf burst |
+| Ocean Tide (blue) | A lagoon: animated water over a sandy bed, shore stones, a sandbar, reeds | Dolphin, Orca, Sea Turtle, Manta Ray | splash wave |
+| Savanna Pride (yellow) | Golden savanna: swaying grass, warm boulders, an acacia | Lion, Tiger, Cheetah, Brown Bear | claw slash |
+| Sky Flight (red) | A windy cliffside: crimson rock spires, a nest, drifting mist | Scarlet Macaw, Northern Cardinal, Red-Tailed Hawk, Crimson Flamingo | wing gust |
+| Jungle Hop (green) | A lily pond: mossy banks, ferns, lotus flowers, floating pollen | Tree Frog, Green Butterfly, Emerald Beetle, Grasshopper | leaf burst |
 
-- **Board.** A tilted camera that eases toward the player whose turn it is,
-  PBR materials, a soft sun with real shadows, a hemisphere sky light and image
-  based reflections, glowing star tiles and yard frames.
-- **Animals.** Every animal is a procedural rig of rounded parts (no `.glb`
-  files, nothing downloaded): legs, spine, head, tail, wings, fins and
-  antennae. They walk, trot, paddle, flap, hop and scurry, turn to face where
-  they go, and each has an idle life of its own.
+**How the picture is made**
+
+- **Materials.** Every surface is PBR with albedo, normal and a packed
+  occlusion/roughness/metalness map. The maps are not downloaded: `src/texgen.js`
+  bakes them on the GPU when the realm starts (2048 px for the table, 1024 px
+  for the board, terrain and animal skins on Ultra; half that on Balanced).
+- **Board.** A mitred hardwood frame with bevelled edges and a clear coat, a
+  dark bed with every cell set into it as its own honed-stone tile, and
+  brushed-gold inlays: stars on the safe houses, rings on the start tiles,
+  chevrons up the home paths, a medallion in the centre.
+- **Light.** A real HDR sky (Poly Haven "Quarry 01", CC0, in `assets/env/`)
+  filtered with PMREM for reflections, a warm sun with a 2048 px soft shadow
+  map, cool and warm fill lights, a rim light, and soft contact shadows under
+  every animal.
+- **Post-processing** (`src/post.js`): the scene is drawn in HDR, then bloom
+  (stars, the 6 shockwave, glints on the water), ACES tone mapping, FXAA and a
+  light vignette.
+- **Water.** One shader for the lagoon and the pond: the bed seen through the
+  waves, drifting caustics, foam where it laps the bank, sun glints, and real
+  sky reflections from the standard lighting.
+- **Animals.** Each is a procedural rig of rounded parts (no `.glb` files),
+  with baked skins: tiger stripes, cheetah spots, a scuted turtle shell, fur,
+  layered feathers, wet skin with a clear coat, an iridescent beetle shell,
+  veined butterfly wings. They breathe and blink. `src/rigmesh.js` merges the
+  parts of an animal into a few skinned meshes bound to its rig, so sixteen
+  animals cost about fifty draw calls and not six hundred.
+- **Dice.** An ivory die with gold pips is thrown onto the middle of the board:
+  it drops, bounces three times and settles, with a wooden clatter at each
+  bounce. A 6 sends out a shockwave and a burst of sparks.
+
+**How it plays**
+
 - **Dice and speed.** A 1 is a gentle walk, cruise or hop. A 2 to 5 ramps up
-  animation speed, travel speed and trail density. A 6 is the full sprint: a
-  run, a fast swim or a fast flight, with speed lines, bursts, a rush of sound
-  and a rapid vibration. Birds, butterflies and swimmers keep their own mode on
-  a 1 to 5 as well.
+  animation speed, travel speed and trail density. A 6 is the full sprint, with
+  speed lines, a small camera zoom, a rush of sound and a rapid vibration.
 - **Safe houses.** Landing on a star tile or reaching home starts a looping
-  dance (bounce, twirl, sway, flaps, notes and sparkles); it plays big for a
-  moment, then keeps going gently while the animal stays there.
-- **Effects.** Each biome leaves its own trail: water ripples and splashes,
-  grass blades and dust, wind streaks and red feathers, leaves and pollen.
-  Captures play the attacker's effect before the victim goes home. Sound has a
-  footfall per animal (splash, paw, flap, croak, flutter, chitter) and the
-  vibration follows the move. All of it is synthesised, and all of it obeys
-  Sound, Volume, Music, Vibration, Speech bubbles, Auto-move and Game speed.
-- **Visual effects: High or Balanced.** Balanced uses smaller shadow maps,
-  about half the particles and a lower render resolution, for phones that
-  struggle.
+  dance with sparkles and a chime; it plays big for a moment, then keeps going
+  gently while the animal stays there.
+- **Captures** play the attacker's effect with a short camera lean and shake
+  before the victim goes home.
+- **Camera.** The cube button in the game bar (and Settings) switches between
+  the tilted 3D view and a top-down view; the camera glides between them and
+  leans toward the player whose turn it is.
+- **Graphics** (Settings): **Ultra** is the full picture and the default.
+  **Balanced** halves the texture and shadow sizes, the particles and the mesh
+  detail. **Low-power** draws the flat 2D board with portrait tokens; it is
+  also used automatically when a phone has no WebGL2. On Ultra and Balanced the
+  picture is drawn at a lower resolution for a while when frames run long.
+- **Sound and vibration.** A footfall per animal (splash, paw, flap, croak,
+  flutter, hum, chitter), all synthesised and kept quiet. Vibration is a soft
+  tap on a 1, firmer with each number, a burst on a 6 and a double pulse for
+  the dance.
 - **Bluetooth.** Only the realm id, team and animal choices, dice values and
-  token positions cross the link. Each phone draws its own 3D scene, so there
-  is nothing 3D to keep in sync.
+  token positions cross the link. Each phone draws its own 3D scene.
+
+The models and textures are generated by code. They are detailed and stylised;
+they are not sculpted, console-grade assets, which would need authored model
+files.
 
 The pack lives in `public/themes/wildlife/`. `teams.json` is written by
 `node tools/gen-wildlife.mjs`; the portraits are rendered from the 3D models by
@@ -267,10 +298,16 @@ src/
   avatar.js      draws a pack picture as an animated ring token or portrait
   characters.js  the sixteen characters, drawn with canvas paths
   boardart.js    paints the board for a realm
-  world3d.js     the three.js board, camera, lights, tokens and particles (Wildlife & Aquatic)
+  world3d.js     the 3D world: renderer, camera, lights, tokens, the thrown die, particles
+  diorama.js     the table, the crafted board and the four biome yards
+  texgen.js      bakes the PBR texture sets on the GPU (wood, stone, gold, terrain, animal skins)
+  env.js         the HDR sky, filtered for reflections
+  post.js        bloom, tone mapping, FXAA, vignette
   animals.js     the sixteen procedural 3D animals and their animations
-  animal-info.js plain data about each animal: biome, gait, sound, power, portrait frame
-  dice3d.js      the 3D die with glowing pips and the shockwave on a 6
+  rigmesh.js     merges an animal's parts into a few skinned meshes
+  animal-info.js plain data about each animal: biome, gait, sound, power, skin, portrait frame
+  diemesh.js     the ivory die with gold pips
+  dice3d.js      the small die in a player's plate
   backdrop.js    animated scenery
   gait.js        how a token moves: walk, run, fly, swim, and the home dance
   render.js      frame loop, tokens, animations, cameo, speech bubbles
@@ -288,6 +325,7 @@ test/            node:test suites: rules, computer players, the packs, wildlife,
 tools/           headless-browser scripts used during development
 android/         Capacitor Android project
   app/src/main/java/.../BluetoothLinkPlugin.java   native Bluetooth link
+assets/env/      the HDR sky (Poly Haven, CC0); built into the bundle
 build.mjs        bundles src/ and fonts into www/index.html
 ```
 
@@ -300,6 +338,13 @@ build.mjs        bundles src/ and fonts into www/index.html
   rematch and a player leaving mid-game (`tools/link_test.py`).
 - The group link (relay of moves, waiting on one friend, a friend leaving) has
   automated tests against an in-memory network.
+- The 3D realm was checked in headless Chrome on a software renderer: both
+  cameras, the three graphics presets, portrait and landscape, the thrown die,
+  and computer-only games running without console errors. That says it renders
+  correctly, not how fast it runs. Frame rate, memory use (Ultra bakes roughly
+  165 MB of textures on the GPU) and heat have not been measured on a phone;
+  Balanced and the automatic resolution scaling are there for phones that
+  struggle.
 - The Android Bluetooth plugin was written against the Capacitor 8 plugin API
   but has not been run on physical phones. Treat it as untested until a group
   of devices has completed a game. Hosting for three friends at once, in
@@ -309,3 +354,6 @@ build.mjs        bundles src/ and fonts into www/index.html
 
 Fonts: Baloo 2, Oxanium, Almendra, Pirata One and Bangers, all under the SIL
 Open Font License, embedded through Fontsource.
+
+3D engine: three.js (MIT). Sky: "Quarry 01" from Poly Haven (CC0), taken from
+the three.js examples.

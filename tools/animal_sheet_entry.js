@@ -1,6 +1,9 @@
 // Dev harness: renders every animal in a grid. Bundled by tools/animal_sheet.py.
 import { WebGLRenderer, Scene, PerspectiveCamera, DirectionalLight, HemisphereLight, Mesh, PlaneGeometry, MeshStandardMaterial, Color } from 'three';
-import { ANIMAL_IDS, buildAnimal } from '../src/animals.js';
+import { ACESFilmicToneMapping } from 'three';
+import { ANIMAL_IDS, buildAnimal, configureAnimals } from '../src/animals.js';
+import { TexGen } from '../src/texgen.js';
+import { makeEnvironment } from '../src/env.js';
 
 const params = new URLSearchParams(location.search);
 const pose = params.get('pose') || 'idle';
@@ -10,12 +13,17 @@ canvas.width = W; canvas.height = H;
 const r = new WebGLRenderer({ canvas, antialias: true });
 r.setSize(W, H, false);
 r.shadowMap.enabled = true;
+r.toneMapping = ACESFilmicToneMapping;
+configureAnimals({ tex: new TexGen(r, 1), detail: params.get('detail') === '0' ? 0 : 1 });
 r.setScissorTest(true);
 const scene = new Scene();
 scene.background = new Color(0x2d6a5a);
+scene.environment = makeEnvironment(r);
+scene.environmentIntensity = 0.35;
 const sun = new DirectionalLight(0xfff2d8, 2.4);
 sun.position.set(-3, 6, 4);
-scene.add(sun, new HemisphereLight(0xbfe8ff, 0x3a5a40, 1.1));
+scene.add(sun, new HemisphereLight(0xbfe8ff, 0x3a5a40, 0.4));
+const rimL = new DirectionalLight(0xdcecff, 1.15); rimL.position.set(5, 7, -11); scene.add(rimL);
 const floor = new Mesh(new PlaneGeometry(200, 200), new MeshStandardMaterial({ color: 0xe8d9a8 }));
 floor.rotation.x = -Math.PI / 2; floor.position.set(20,0,20); scene.add(floor);
 const rigs = ANIMAL_IDS.map((id) => { const g = buildAnimal(id); scene.add(g.root); return g; });
@@ -40,7 +48,7 @@ window.render = (t) => {
     const x = (i % cols) * (W / cols), y = H - (Math.floor(i / cols) + 1) * (H / 4);
     r.setViewport(x, y, W / cols, H / 4); r.setScissor(x, y, W / cols, H / 4);
     const cx = (i % cols) * 14, cz = Math.floor(i / cols) * 14;
-    cam.position.set(cx + 0.2, 1.45, cz + 3.4); cam.lookAt(cx, 0.3, cz); cam.aspect = 1; cam.updateProjectionMatrix();
+    cam.position.set(cx + 0.2, 1.2, cz + 2.5); cam.lookAt(cx, 0.3, cz); cam.aspect = 1; cam.updateProjectionMatrix();
     r.render(scene, cam);
   });
 };

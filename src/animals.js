@@ -19,10 +19,11 @@
 //   dance    0..1 how much it is dancing, danceT its clock, dm the move 0..3
 
 import {
-  Group, Mesh, SphereGeometry, ConeGeometry, CylinderGeometry, TorusGeometry, MeshStandardMaterial,
-  Shape, ShapeGeometry, DoubleSide,
+  Group, Mesh, SphereGeometry, ConeGeometry, CylinderGeometry, TorusGeometry, MeshStandardMaterial, MeshPhysicalMaterial,
+  Shape, ShapeGeometry, DoubleSide, FrontSide, CanvasTexture, SRGBColorSpace, Vector2, Color,
 } from 'three';
 import { INFO, ANIMAL_IDS } from './animal-info.js';
+import { compileRig } from './rigmesh.js';
 
 const TAU = Math.PI * 2;
 const { sin, cos, abs, max, min, PI } = Math;
@@ -31,17 +32,16 @@ const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
 // ------------------------------------------------------------ helpers ---
 
-// Three levels of detail for ellipsoids, picked by the size of the part: tokens
-// are small on a phone, and sixteen animals are on the board at once, so the
-// small parts (eyes, toes, claws) get very few triangles.
-const geo = {
-  sphere: new SphereGeometry(1, 16, 11),
-  sphereM: new SphereGeometry(1, 12, 8),
-  sphereS: new SphereGeometry(1, 8, 6),
-  cone: new ConeGeometry(1, 1, 12),
-  cyl: new CylinderGeometry(1, 1, 1, 10),
-  torus: (arc) => new TorusGeometry(1, 0.07, 6, 20, arc),
-};
+// Ellipsoids come in three sizes of mesh, picked by the size of the part: a
+// torso gets a smooth sphere, a toe or a pupil only needs a few triangles.
+// `detail` 1 is the full-quality set, 0 the lighter one.
+function makeGeo(detail) {
+  return detail
+    ? { sphere: new SphereGeometry(1, 30, 20), sphereM: new SphereGeometry(1, 20, 13), sphereS: new SphereGeometry(1, 12, 8), cone: new ConeGeometry(1, 1, 20), cyl: new CylinderGeometry(1, 1, 1, 16), torus: (arc) => new TorusGeometry(1, 0.07, 8, 24, arc) }
+    : { sphere: new SphereGeometry(1, 18, 12), sphereM: new SphereGeometry(1, 12, 8), sphereS: new SphereGeometry(1, 8, 6), cone: new ConeGeometry(1, 1, 12), cyl: new CylinderGeometry(1, 1, 1, 10), torus: (arc) => new TorusGeometry(1, 0.07, 6, 18, arc) };
+}
+let geo = makeGeo(1);
+let geoDetail = 1;
 
 const mats = new Map();
 function mat(color, o = {}) {
@@ -58,6 +58,7 @@ function mat(color, o = {}) {
       opacity: o.alpha ?? 1,
     });
     if (o.side !== undefined) m.side = o.side;
+    m.userData.src = { color, ...o }; // what the part is, for the skinned version (see paint())
     mats.set(key, m);
   }
   return m;
@@ -95,12 +96,15 @@ function eye(parent, x, y, z, r, yaw = 0, white = 0xffffff, pupil = 0x16102a) {
   g.rotation.y = yaw;
   ell(g, white, r, r, r * 0.85, 0, 0, 0, { rough: 0.3 });
   ell(g, pupil, r * 0.62, r * 0.66, r * 0.5, 0, 0, r * 0.55, { rough: 0.2 });
-  ell(g, 0xffffff, r * 0.2, r * 0.2, r * 0.2, r * 0.2, r * 0.25, r * 0.88, { rough: 0.1 });
+  ell(g, 0xffffff, r * 0.2, r * 0.2, r * 0.2, r * 0.2, r * 0.25, r * 0.88, { rough: 0.1, emissive: 0xffffff });
+  if (built) built.eyes.push(g);
   return g;
 }
 function eyes(parent, x, y, z, r, yaw = 0) {
   return [eye(parent, -x, y, z, r, -yaw), eye(parent, x, y, z, r, yaw)];
 }
+
+let built = null; // what the animal being built registers: its eyes, for blinking
 
 /** Call fn(sign) for the left (-1) and right (+1) side. */
 const pair = (fn) => [fn(-1), fn(1)];
@@ -164,6 +168,7 @@ function quad(o) {
     const leg = grp(body, sx * bw * 0.62, L, sz * bl * 0.62);
     cyl(leg, furC, lr, L, lr * 0.9, 0, -L / 2, 0);
     ell(leg, o.paw || furC, lr * 1.3, lr * 0.85, lr * 1.6, 0, -L + lr * 0.3, lr * 0.5);
+    for (const tx of [-0.7, 0, 0.7]) ell(leg, o.paw || furC, lr * 0.46, lr * 0.4, lr * 0.5, tx * lr, -L + lr * 0.22, lr * 1.75);
     legs[i] = leg;
   }
   const head = grp(body, 0, bodyY + bh * 0.45, bl * 0.9);
@@ -184,6 +189,17 @@ function quad(o) {
       ell(head, o.mane, hr * 0.42, hr * 0.42, hr * 0.42, cos(a) * hr * 0.92, sin(a) * hr * 0.92, -hr * 0.28 - r() * 0.02);
     }
     ell(head, o.mane, hr * 1.12, hr * 1.12, hr * 0.7, 0, 0, -hr * 0.45);
+    // more layers: a darker ruff behind, a paler fringe in front, and a bib on the chest
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * TAU + 0.26;
+      ell(head, o.maneDark, hr * 0.46, hr * 0.5, hr * 0.5, cos(a) * hr * 1.08, sin(a) * hr * 1.08, -hr * 0.62 - r() * 0.02);
+    }
+    for (let i = 0; i < 9; i++) {
+      const a = PI * 0.08 + (i / 8) * PI * 0.84;
+      ell(head, o.maneLight, hr * 0.3, hr * 0.34, hr * 0.3, cos(a) * hr * 0.8, sin(a) * hr * 0.8, -hr * 0.05);
+    }
+    ell(body, o.mane, bw * 0.8, bh * 0.75, bl * 0.4, 0, bodyY - bh * 0.35, bl * 0.72);
+    ell(body, o.maneDark, bw * 1.0, bh * 1.0, bl * 0.34, 0, bodyY + bh * 0.2, bl * 0.56);
   }
   if (o.cheeks) pair((sg) => ell(head, o.cheeks, hr * 0.3, hr * 0.26, hr * 0.28, sg * hr * 0.82, -hr * 0.28, hr * 0.28));
   const tail = [];
@@ -196,7 +212,7 @@ function quad(o) {
   }
   if (o.tailTip) ell(tp, o.tailTip, o.tailR * 1.3, o.tailR * 1.3, o.tailR * 1.5, 0, 0, -0.01);
   // markings
-  if (o.stripes) {
+  if (o.stripes && !CFG.tex) {
     const arc = geo.torus(PI * 1.15);
     for (let i = 0; i < o.stripes; i++) {
       const z = lerp(-bl * 0.7, bl * 0.65, i / (o.stripes - 1));
@@ -216,7 +232,7 @@ function quad(o) {
       });
     }
   }
-  if (o.spots) {
+  if (o.spots && !CFG.tex) {
     const r = rand(o.spots);
     for (let i = 0; i < 34; i++) {
       const a = r() * PI * 1.1 - PI * 0.05;
@@ -233,6 +249,7 @@ function quad(o) {
   return {
     root,
     shadowR: bw * 1.5,
+    paint: [furC, belly, o.headColor, o.snoutColor, o.earColor, o.paw],
     update(s) {
       const w = s.amt;
       const sp = s.speed;
@@ -271,7 +288,7 @@ function quad(o) {
 function makeLion() {
   return quad({
     color: 0xdba14f, belly: 0xf2d9a4, legLen: 0.2, bh: 0.2, bl: 0.4, bw: 0.2, lr: 0.058, hr: 0.19, tailLen: 0.38, tailR: 0.03,
-    tailTip: 0x7a3d17, mane: 0x8a4a1e, seed: 1, earColor: 0xdba14f, earInner: 0xf2c29a, snoutColor: 0xf2d9a4, paw: 0xc98a3a, shoulder: true, sway: 1,
+    tailTip: 0x7a3d17, mane: 0x8a4a1e, maneDark: 0x5e2f12, maneLight: 0xb9702c, seed: 1, earColor: 0xdba14f, earInner: 0xf2c29a, snoutColor: 0xf2d9a4, paw: 0xc98a3a, shoulder: true, sway: 1,
   });
 }
 function makeTiger() {
@@ -302,6 +319,16 @@ function wing(parent, sign, o, x, y, z) {
   const outer = grp(sh, o.wl * 0.95, 0, 0);
   ell(outer, o.tip || o.wing, o.wl * 0.46, 0.022, o.ww * 0.8, o.wl * 0.42, 0, -o.ww * 0.1);
   if (o.band) ell(outer, o.band, o.wl * 0.16, 0.026, o.ww * 0.7, o.wl * 0.2, 0.004, -o.ww * 0.05);
+  // layers of feathers: coverts over the arm, secondaries behind it, primaries fanned at the hand
+  ell(sh, o.covert || o.wing, o.wl * 0.36, 0.022, o.ww * 0.5, o.wl * 0.42, 0.014, o.ww * 0.2);
+  for (let i = 0; i < 4; i++) {
+    const f = ell(sh, o.wing, o.wl * 0.11, 0.011, o.ww * 0.62, o.wl * (0.16 + i * 0.22), -0.01, -o.ww * 0.62);
+    f.rotation.y = -0.1 * i;
+  }
+  for (let i = 0; i < 5; i++) {
+    const f = ell(outer, o.tip || o.wing, o.wl * 0.085, 0.009, o.ww * 0.62, o.wl * (0.1 + i * 0.17), -0.008, -o.ww * (0.56 - i * 0.05));
+    f.rotation.y = -0.22 - 0.15 * i;
+  }
   return { sh, outer };
 }
 
@@ -375,6 +402,7 @@ function bird(o) {
   return {
     root,
     shadowR: o.wl * 0.9,
+    paint: null,
     hover: o.hover0 ?? 0.34,
     update(s, dt = 0.016) {
       const w = s.amt;
@@ -506,6 +534,7 @@ function swimmer(o) {
   return {
     root,
     shadowR: 0.4,
+    paint: [o.top, o.belly, o.fin, o.beak && o.beak.color],
     hover: o.hover0 ?? 0.16,
     update(s) {
       const w = s.amt;
@@ -564,7 +593,7 @@ function makeTurtle() {
   ell(body, shellC, 0.31, 0.19, 0.38, 0, 0.09, 0);
   ell(body, 0xe8d79a, 0.29, 0.07, 0.35, 0, -0.04, 0);
   const rr = rand(11);
-  for (const [x, z] of [[0, 0.02], [-0.14, 0.14], [0.14, 0.14], [-0.15, -0.12], [0.15, -0.12], [0, -0.25], [0, 0.26]]) {
+  for (const [x, z] of CFG.tex ? [] : [[0, 0.02], [-0.14, 0.14], [0.14, 0.14], [-0.15, -0.12], [0.15, -0.12], [0, -0.25], [0, 0.26]]) {
     const y = 0.09 + 0.19 * Math.sqrt(max(0, 1 - (x / 0.31) ** 2 - (z / 0.38) ** 2)) - 0.005;
     ell(body, rr() < 0.5 ? 0x2f6e35 : 0x3b7f3d, 0.075, 0.03, 0.085, x, y, z, { rough: 0.5 });
   }
@@ -587,6 +616,7 @@ function makeTurtle() {
   return {
     root,
     shadowR: 0.4,
+    paint: [shellC, 0xe8d79a],
     hover: 0.17,
     update(s) {
       const w = s.amt;
@@ -647,6 +677,7 @@ function makeManta() {
   }
   return {
     root,
+    paint: [top, 0xf4f7fb],
     shadowR: 0.5,
     hover: 0.2,
     update(s) {
@@ -698,7 +729,7 @@ function makeFrog() {
   const mouth = part(head, geo.torus(PI * 0.9), 0x1f4a22, 0.12, 0.05, 1, 0, -0.01, 0.12);
   mouth.rotation.z = PI * 1.05;
   const sac = ell(head, 0xcfee8a, 0.06, 0.04, 0.05, 0, -0.06, 0.08);
-  for (const [x, y, z] of [[-0.1, 0.12, -0.08], [0.1, 0.12, -0.04], [0, 0.15, -0.12], [-0.06, 0.1, 0.06]]) ell(body, 0x2f9a35, 0.045, 0.02, 0.045, x, y, z);
+  for (const [x, y, z] of CFG.tex ? [] : [[-0.1, 0.12, -0.08], [0.1, 0.12, -0.04], [0, 0.15, -0.12], [-0.06, 0.1, 0.06]]) ell(body, 0x2f9a35, 0.045, 0.02, 0.045, x, y, z);
   const fronts = pair((sg) => leg2(body, green, sg * 0.14, -0.02, 0.15, 0.1, 0.1, 0.028));
   const hinds = pair((sg) => {
     const hip = grp(body, sg * 0.18, 0.0, -0.12);
@@ -711,6 +742,7 @@ function makeFrog() {
   });
   return {
     root,
+    paint: [green, 0xdff5a8],
     shadowR: 0.32,
     hover: 0,
     update(s) {
@@ -745,7 +777,14 @@ function wingShape(w, h) {
   sh.bezierCurveTo(w * 0.2, h * 0.9, w * 0.95, h * 1.05, w, h * 0.55);
   sh.bezierCurveTo(w * 1.02, h * 0.1, w * 0.7, -h * 0.25, w * 0.35, -h * 0.5);
   sh.bezierCurveTo(w * 0.15, -h * 0.35, 0.02, -h * 0.15, 0, 0);
-  return new ShapeGeometry(sh, 10);
+  const g = new ShapeGeometry(sh, 14);
+  // stretch the UVs over the whole wing so the vein texture fits it
+  g.computeBoundingBox();
+  const b = g.boundingBox;
+  const uv = g.attributes.uv;
+  const pos = g.attributes.position;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, (pos.getX(i) - b.min.x) / (b.max.x - b.min.x), (pos.getY(i) - b.min.y) / (b.max.y - b.min.y));
+  return g;
 }
 
 function makeButterfly() {
@@ -770,6 +809,7 @@ function makeButterfly() {
     const root2 = grp(tilt, sg * 0.02, 0.02, 0.03);
     root2.scale.x = sg;
     const fw = new Mesh(big, mat(green, { side: DoubleSide, rough: 0.55, emissive: 0x0f3d12 }));
+    fw.userData.wing = true;
     fw.rotation.x = -PI / 2;
     fw.rotation.z = 0.35;
     root2.add(fw);
@@ -784,6 +824,7 @@ function makeButterfly() {
     edge.position.y = -0.003;
     root2.add(edge);
     const hw = new Mesh(small, mat(0x3bbd49, { side: DoubleSide, rough: 0.55, emissive: 0x0f3d12 }));
+    hw.userData.wing = true;
     hw.rotation.x = -PI / 2;
     hw.rotation.z = -0.55;
     hw.position.set(0, -0.001, -0.05);
@@ -953,19 +994,180 @@ const MAKERS = {
 };
 export { INFO as ANIMALS, ANIMAL_IDS };
 
-/** Build the rig of an animal. Unknown ids give a plain beetle rather than nothing. */
+const CFG = { tex: null, detail: 1 };
+/**
+ * Called by the 3D world before it builds animals: `tex` is the texture baker
+ * (texgen.js) their skins come from, `detail` the level of mesh detail (1 or 0).
+ */
+export function configureAnimals(o) {
+  Object.assign(CFG, o);
+  if (CFG.detail !== geoDetail) {
+    geoDetail = CFG.detail;
+    geo = makeGeo(geoDetail);
+  }
+}
+
+let wingTex = null;
+/** A butterfly wing: pale cells between dark veins, a dark margin with light spots. White, so the wing's colour tints it. */
+function wingTexture() {
+  if (wingTex) return wingTex;
+  const n = 256;
+  const c = document.createElement('canvas');
+  c.width = c.height = n;
+  const g = c.getContext('2d');
+  g.fillStyle = 'rgba(255,255,255,0.84)';
+  g.fillRect(0, 0, n, n);
+  const rx = 0;
+  const ry = n * 0.68; // the wing's root: left edge, a third of the way up
+  const edge = g.createRadialGradient(rx, ry, n * 0.55, rx, ry, n * 1.05);
+  edge.addColorStop(0, 'rgba(10,40,16,0)');
+  edge.addColorStop(0.55, 'rgba(10,40,16,0.85)');
+  edge.addColorStop(1, 'rgba(6,24,10,1)');
+  g.fillStyle = edge;
+  g.fillRect(0, 0, n, n);
+  g.strokeStyle = 'rgba(14,52,22,0.95)';
+  g.lineCap = 'round';
+  for (let i = 0; i < 10; i++) {
+    const a = -1.25 + (i / 9) * 2.1;
+    g.lineWidth = i % 3 === 0 ? 3.2 : 1.8;
+    g.beginPath();
+    g.moveTo(rx, ry);
+    g.quadraticCurveTo(rx + cos(a + 0.2) * n * 0.5, ry + sin(a + 0.2) * n * 0.5, rx + cos(a) * n * 1.1, ry + sin(a) * n * 1.1);
+    g.stroke();
+  }
+  g.lineWidth = 1.4;
+  for (const rad of [0.36, 0.62]) {
+    g.beginPath();
+    g.arc(rx, ry, n * rad, -1.3, 0.9);
+    g.stroke();
+  }
+  g.fillStyle = 'rgba(255,250,200,0.95)';
+  for (let i = 0; i < 9; i++) {
+    const a = -1.15 + (i / 8) * 1.95;
+    g.beginPath();
+    g.arc(rx + cos(a) * n * 0.9, ry + sin(a) * n * 0.9, 5, 0, TAU);
+    g.fill();
+  }
+  wingTex = new CanvasTexture(c);
+  wingTex.colorSpace = SRGBColorSpace;
+  wingTex.anisotropy = 4;
+  return wingTex;
+}
+
+// One set of skin materials per texture baker (so per WebGL context and per quality).
+const SKINS = new WeakMap();
+function skin(key, make) {
+  let m = SKINS.get(CFG.tex);
+  if (!m) SKINS.set(CFG.tex, (m = new Map()));
+  if (!m.has(key)) m.set(key, make());
+  return m.get(key);
+}
+
+/**
+ * Says what each part of an animal is drawn with once its parts are merged
+ * (rigmesh.js). Parts keep their own colour as a vertex colour; what changes
+ * is the surface: the family's fur, feathers, scales or shell; a painted coat
+ * on the body of the animals that have one; wet skin, glossy eyes, glass wings.
+ */
+function painter(rig, spec) {
+  const T = CFG.tex;
+  const hi = CFG.detail > 0;
+  const wet = spec.skin === 'wet';
+  const coat = spec.pattern && rig.paint ? new Set(rig.paint.filter((c) => c != null)) : null;
+  return (mesh) => {
+    const mm = mesh.material;
+    const src = mm.userData.src || { color: mm.color.getHex(), rough: mm.roughness, metal: mm.metalness };
+    const side = src.side === DoubleSide ? DoubleSide : FrontSide;
+    const sk = side === DoubleSide ? ':2' : '';
+    const color = src.color;
+    if (mesh.userData.wing) {
+      return { color, material: skin('wing', () => new MeshPhysicalMaterial({ vertexColors: true, map: wingTexture(), side: DoubleSide, roughness: 0.35, transparent: true, opacity: 0.97, alphaTest: 0.02, emissive: 0x1c5a22, emissiveIntensity: 0.3, iridescence: 0.5, iridescenceIOR: 1.4 })) };
+    }
+    if (src.alpha != null) {
+      return { color, material: skin('glass' + src.alpha + sk, () => new MeshPhysicalMaterial({ vertexColors: true, transparent: true, opacity: src.alpha, roughness: 0.12, side, depthWrite: false, iridescence: 0.8, iridescenceIOR: 1.5 })) };
+    }
+    if ((src.metal ?? 0) > 0.3) {
+      // a beetle's wing cases: lacquered metal that shifts colour with the angle
+      return { color, material: skin('shell', () => {
+        const c = T.set('chitin', 1024, { orm: false });
+        return new MeshPhysicalMaterial({ vertexColors: true, metalness: 0.85, roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.06, iridescence: 1, iridescenceIOR: 1.8, iridescenceThicknessRange: [200, 620], normalMap: c.normalMap, normalScale: new Vector2(0.5, 0.5), envMapIntensity: 1.8, emissive: 0x0a5a3a, emissiveIntensity: 0.25 });
+      }) };
+    }
+    if (src.emissive) {
+      return { color, material: skin('glow' + src.emissive + sk, () => new MeshStandardMaterial({ vertexColors: true, emissive: src.emissive, emissiveIntensity: 1.5, roughness: 0.2, side })) };
+    }
+    if ((src.rough ?? 0.62) <= 0.35) {
+      // eyes, noses, beaks: wet and shiny
+      return { color, material: skin('gloss' + sk, () => new MeshPhysicalMaterial({ vertexColors: true, roughness: 0.1, clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 1.6, side })) };
+    }
+    if (coat && coat.has(color)) {
+      return { color: 0xffffff, material: skin('coat:' + spec.pattern + sk, () => {
+        const p = T.set(spec.pattern, 1024, { orm: false });
+        const o = { vertexColors: true, map: p.map, normalMap: p.normalMap, side };
+        if (wet) return new MeshPhysicalMaterial({ ...o, roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.08, envMapIntensity: 1.3 });
+        if (spec.pattern === 'shell') return new MeshPhysicalMaterial({ ...o, roughness: 0.4, clearcoat: 0.6, clearcoatRoughness: 0.2 });
+        return hi ? new MeshPhysicalMaterial({ ...o, roughness: 0.85, sheen: 0.7, sheenRoughness: 0.55, sheenColor: new Color(0xfff0d8) }) : new MeshStandardMaterial({ ...o, roughness: 0.85 });
+      }) };
+    }
+    return { color, material: skin('skin:' + spec.skin + sk, () => {
+      if (wet) return new MeshPhysicalMaterial({ vertexColors: true, roughness: 0.24, clearcoat: 1, clearcoatRoughness: 0.1, envMapIntensity: 1.3, side });
+      const d = T.set(spec.skin, 1024, { orm: false });
+      const o = { vertexColors: true, map: d.map, normalMap: d.normalMap, side };
+      if (spec.skin === 'chitin') return new MeshPhysicalMaterial({ ...o, roughness: 0.3, clearcoat: 0.8, clearcoatRoughness: 0.15 });
+      if (spec.skin === 'scales') return new MeshStandardMaterial({ ...o, roughness: 0.5 });
+      const rough = spec.skin === 'feather' ? 0.62 : 0.86;
+      return hi ? new MeshPhysicalMaterial({ ...o, roughness: rough, sheen: 0.7, sheenRoughness: 0.55, sheenColor: new Color(0xfff0d8) }) : new MeshStandardMaterial({ ...o, roughness: rough });
+    }) };
+  };
+}
+
+/**
+ * Build the rig of an animal: { root, update(state, dt), spec, shadowR, hover }.
+ * Unknown ids give a plain beetle rather than nothing. With a texture baker
+ * configured the parts are skinned and merged; without one (the portrait and
+ * test tools) they stay as plain meshes.
+ */
 export function buildAnimal(id) {
   const key = MAKERS[id] ? id : 'beetle';
   const spec = INFO[key];
+  built = { eyes: [] };
   const rig = MAKERS[key]();
-  rig.root.traverse((m) => {
-    if (m.isMesh) {
-      // only the bigger parts cast shadows: a pupil's shadow is never seen
-      m.userData.big = max(m.scale.x, m.scale.y, m.scale.z) >= 0.05;
-      m.castShadow = m.userData.big;
-      m.receiveShadow = false;
-    }
-  });
+  const eyeList = built.eyes;
+  built = null;
   rig.spec = spec;
+  if (CFG.tex) {
+    const { meshes, skeleton } = compileRig(rig.root, painter(rig, spec));
+    rig.dispose = () => {
+      for (const m of meshes) m.geometry.dispose();
+      skeleton.dispose();
+    };
+  } else {
+    rig.root.traverse((m) => {
+      if (m.isMesh) {
+        m.castShadow = max(m.scale.x, m.scale.y, m.scale.z) >= 0.05;
+        m.receiveShadow = false;
+      }
+    });
+  }
+  // life that every animal shares: it breathes, and it blinks
+  const act = rig.update;
+  const chest = rig.root.children[0];
+  let blink = 1.5 + Math.random() * 3;
+  let shut = 0;
+  rig.update = (s, dt = 0.016) => {
+    chest.scale.set(1, 1, 1);
+    act(s, dt);
+    const b = sin(s.t * 2.3) * 0.02 * (1 - 0.6 * s.amt);
+    chest.scale.x *= 1 + b * 0.6;
+    chest.scale.y *= 1 + b;
+    blink -= dt;
+    if (blink <= 0) {
+      blink = 2.2 + Math.random() * 3.6;
+      shut = 0.13;
+    }
+    shut -= dt;
+    const lid = shut > 0 ? 0.1 : s.mood === 'sad' || s.mood === 'dizzy' ? 0.55 : 1;
+    for (const e of eyeList) e.scale.y = lid;
+  };
   return rig;
 }

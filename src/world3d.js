@@ -1,6 +1,6 @@
-// The Three.js world: a tilted 3D board with PBR materials, a sun with real
-// cast shadows, glowing safe tiles, biome yards, articulated animals and
-// particle effects.
+// The Three.js world: a tabletop diorama seen from a tilted or an overhead
+// camera, lit by a real HDR sky and a sun with cast shadows, finished with
+// bloom, anti-aliasing and a vignette (post.js).
 //
 // It renders into its own canvas and the 2D renderer draws that canvas into the
 // frame, so speech bubbles, banners and the menus keep working on top. All of
@@ -10,14 +10,20 @@
 
 import {
   WebGLRenderer, Scene, PerspectiveCamera, DirectionalLight, HemisphereLight, Group, Mesh, InstancedMesh, Object3D,
-  Shape, ExtrudeGeometry, PlaneGeometry, CircleGeometry, RingGeometry, OctahedronGeometry, CylinderGeometry, SphereGeometry, ConeGeometry,
-  MeshStandardMaterial, MeshBasicMaterial, ShaderMaterial, Color, Vector3, BufferGeometry, BufferAttribute, Points,
-  CanvasTexture, SRGBColorSpace, ACESFilmicToneMapping, PCFSoftShadowMap, AdditiveBlending, DoubleSide, PMREMGenerator, RepeatWrapping,
+  Shape, ExtrudeGeometry, PlaneGeometry, CircleGeometry, RingGeometry,
+  MeshStandardMaterial, MeshBasicMaterial, ShaderMaterial, Color, Vector3, Quaternion, BufferGeometry, BufferAttribute, Points,
+  SRGBColorSpace, ACESFilmicToneMapping, PCFSoftShadowMap, AdditiveBlending, DoubleSide,
 } from 'three';
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { TRACK, HOME_COLUMN, START, STAR_CELLS, YARD_ORIGIN, pointOf } from './board.js';
-import { buildAnimal, ANIMALS } from './animals.js';
+import { YARD_ORIGIN, pointOf } from './board.js';
+import { buildAnimal, configureAnimals } from './animals.js';
 import { tickGait, danceMove } from './gait.js';
+import { TexGen } from './texgen.js';
+import { makeEnvironment } from './env.js';
+import { Post } from './post.js';
+import { Diorama, biomeOf, blobTexture, TOP } from './diorama.js';
+import { makeDie, faceQuat } from './diemesh.js';
+
+export { biomeOf };
 
 const TAU = Math.PI * 2;
 const { sin, cos, abs, max, min, PI, atan2, random } = Math;
@@ -25,117 +31,12 @@ const lerp = (a, b, t) => a + (b - a) * t;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const rr = (a, b) => a + random() * (b - a);
 const HALF = 7.5;
-const TOP = 0.12; // height of the tiles; everything stands on this
 const BODY = 1.3; // animals are drawn a little over life size so they read on a phone
 const FOV = 28;
-const PITCH = 56 * (PI / 180);
-
-/** Biome of a team: what its first animal says. */
-export function biomeOf(team) {
-  const m = team && team.members && team.members[0];
-  const a = m && ANIMALS[m.animal];
-  return a ? a.biome : 'savanna';
-}
-
-// ------------------------------------------------------------ helpers ---
-
-function roundRect(w, h, r) {
-  const s = new Shape();
-  const x = -w / 2;
-  const y = -h / 2;
-  s.moveTo(x + r, y);
-  s.lineTo(x + w - r, y);
-  s.quadraticCurveTo(x + w, y, x + w, y + r);
-  s.lineTo(x + w, y + h - r);
-  s.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
-  s.lineTo(x + r, y + h);
-  s.quadraticCurveTo(x, y + h, x, y + h - r);
-  s.lineTo(x, y + r);
-  s.quadraticCurveTo(x, y, x + r, y);
-  return s;
-}
-
-/** A rounded slab lying flat: top at y = depth, bottom at 0. */
-function slab(w, h, r, depth, bevel = 0.03) {
-  const g = new ExtrudeGeometry(roundRect(w, h, r), {
-    depth: depth - bevel * 2, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 2, curveSegments: 6,
-  });
-  g.rotateX(-PI / 2);
-  g.translate(0, bevel, 0);
-  return g;
-}
-
-function ringSlab(wo, wi, r, depth) {
-  const s = roundRect(wo, wo, r);
-  s.holes.push(roundRect(wi, wi, Math.max(0.05, r - (wo - wi) / 2)));
-  const g = new ExtrudeGeometry(s, { depth, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.03, bevelSegments: 2, curveSegments: 6 });
-  g.rotateX(-PI / 2);
-  return g;
-}
-
-function starShape(R, r, n = 5) {
-  const s = new Shape();
-  for (let i = 0; i < n * 2; i++) {
-    const rad = i % 2 ? r : R;
-    const a = (i * PI) / n - PI / 2;
-    if (i === 0) s.moveTo(cos(a) * rad, sin(a) * rad);
-    else s.lineTo(cos(a) * rad, sin(a) * rad);
-  }
-  s.closePath();
-  return s;
-}
-
-function canvasTex(w, h, draw, repeat = 0) {
-  const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
-  draw(c.getContext('2d'), w, h);
-  const t = new CanvasTexture(c);
-  t.colorSpace = SRGBColorSpace;
-  if (repeat) {
-    t.wrapS = t.wrapT = RepeatWrapping;
-    t.repeat.set(repeat, repeat);
-  }
-  t.anisotropy = 4;
-  return t;
-}
-
-let glowTex = null;
-function glowTexture() {
-  if (!glowTex) {
-    glowTex = canvasTex(128, 128, (g, w, h) => {
-      const gr = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
-      gr.addColorStop(0, 'rgba(255,255,255,1)');
-      gr.addColorStop(0.35, 'rgba(255,255,255,0.45)');
-      gr.addColorStop(1, 'rgba(255,255,255,0)');
-      g.fillStyle = gr;
-      g.fillRect(0, 0, w, h);
-    });
-  }
-  return glowTex;
-}
-
-let blobTex = null;
-function blobTexture() {
-  if (!blobTex) {
-    blobTex = canvasTex(64, 64, (g, w, h) => {
-      const gr = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
-      gr.addColorStop(0, 'rgba(0,0,0,0.55)');
-      gr.addColorStop(0.6, 'rgba(0,0,0,0.25)');
-      gr.addColorStop(1, 'rgba(0,0,0,0)');
-      g.fillStyle = gr;
-      g.fillRect(0, 0, w, h);
-    });
-  }
-  return blobTex;
-}
-
-const tint = (hex, amt) => new Color(hex).lerp(new Color(amt > 0 ? '#ffffff' : '#000000'), abs(amt));
-const gray = (hex, k = 0.75) => {
-  const c = new Color(hex);
-  const l = c.r * 0.3 + c.g * 0.59 + c.b * 0.11;
-  return c.lerp(new Color(l, l, l), k);
-};
+const PITCH_ISO = 56 * (PI / 180);
+const PITCH_TOP = 84 * (PI / 180);
+const CENTER = new Vector3(0, 0.1, 0.15);
+const UP = new Vector3(0, 1, 0);
 
 // ----------------------------------------------------------- particles ---
 
@@ -145,7 +46,7 @@ void main(){ vColor = color; vec4 mv = modelViewMatrix * vec4(position, 1.0);
   gl_PointSize = max(0.0, size * uScale / -mv.z); gl_Position = projectionMatrix * mv; }`;
 const POINT_FS = `
 varying vec4 vColor;
-void main(){ float r = length(gl_PointCoord - 0.5); float a = smoothstep(0.5, 0.12, r);
+void main(){ float r = length(gl_PointCoord - 0.5); float a = 1.0 - smoothstep(0.12, 0.5, r);
   gl_FragColor = vec4(vColor.rgb, vColor.a * a);
   #include <colorspace_fragment>
 }`;
@@ -449,406 +350,7 @@ class Streaks {
   }
 }
 
-// ------------------------------------------------------------ the world ---
-
-const WATER_VS = `
-varying vec2 vUv; varying float vH; uniform float uTime;
-void main(){ vUv = uv; vec3 p = position; float h = sin(p.x*2.3+uTime*1.7)*0.5 + sin(p.y*2.9-uTime*1.4)*0.5;
-  p.z += h*0.012; vH = h; gl_Position = projectionMatrix*modelViewMatrix*vec4(p,1.0); }`;
-const WATER_FS = `
-varying vec2 vUv; varying float vH; uniform float uTime; uniform vec3 uDeep; uniform vec3 uShallow;
-void main(){
-  vec2 q = vUv*9.0;
-  float c = sin(q.x + uTime*1.1 + sin(q.y*1.3 + uTime)) * sin(q.y*1.1 - uTime*0.9 + sin(q.x*1.7));
-  c = pow(abs(c), 3.0);
-  float edge = min(min(vUv.x, 1.0-vUv.x), min(vUv.y, 1.0-vUv.y));
-  float foam = smoothstep(0.07, 0.0, edge + 0.012*sin(vUv.x*60.0+uTime*2.0));
-  vec3 col = mix(uDeep, uShallow, 0.3 + 0.3*vH + 0.3*smoothstep(0.0, 0.25, edge));
-  col += vec3(0.55, 0.85, 0.95) * c * 0.3;
-  col = mix(col, vec3(1.0), foam*0.5);
-  gl_FragColor = vec4(col, 1.0);
-  #include <colorspace_fragment>
-}`;
-
-/** The mix of tiles, yards and decoration that makes up one board. */
-class Board {
-  constructor(world, theme, rot, active) {
-    this.world = world;
-    this.group = new Group();
-    this.uniforms = { uTime: { value: 0 } };
-    this.sway = { uTime: this.uniforms.uTime };
-    this.stars = [];
-    this.pulses = [];
-    this.yardGlow = [];
-    this.gem = null;
-    this.waters = [];
-    this.build(theme, rot, active);
-  }
-
-  build(theme, rot, active) {
-    const G = this.group;
-    const B = theme.board;
-    const seatOf = (corner) => (corner - rot + 4) % 4;
-    const teamOf = (corner) => theme.teams[seatOf(corner)];
-    const live = (corner) => !!active[seatOf(corner)];
-    const colorOf = (corner) => (live(corner) ? new Color(teamOf(corner).color) : gray(teamOf(corner).color, 0.82).lerp(new Color('#cfd5da'), 0.3));
-
-    // soft shadow on the table under the board
-    const sh = new Mesh(new PlaneGeometry(21, 21), new MeshBasicMaterial({ map: blobTexture(), transparent: true, opacity: 0.8, depthWrite: false }));
-    sh.rotation.x = -PI / 2;
-    sh.position.y = -0.62;
-    G.add(sh);
-
-    // base slab and raised frame
-    const base = new Mesh(slab(16.2, 16.2, 0.8, 0.5, 0.06), new MeshStandardMaterial({ color: B.frame[1], roughness: 0.55, metalness: 0.15 }));
-    base.position.y = -0.5;
-    base.receiveShadow = true;
-    base.castShadow = true;
-    G.add(base);
-    const floor = new Mesh(slab(15.7, 15.7, 0.55, 0.14, 0.02), new MeshStandardMaterial({ color: tint(B.base, 0), roughness: 0.9 }));
-    floor.position.y = -0.14 + 0.0;
-    floor.receiveShadow = true;
-    G.add(floor);
-    const rim = new Mesh(ringSlab(16.2, 15.5, 0.8, 0.34), new MeshStandardMaterial({ color: B.frame[0], roughness: 0.4, metalness: 0.35 }));
-    rim.position.y = -0.04;
-    rim.castShadow = true;
-    rim.receiveShadow = true;
-    G.add(rim);
-    const gold = new Mesh(ringSlab(15.5, 15.3, 0.7, 0.05), new MeshStandardMaterial({ color: B.rim, roughness: 0.25, metalness: 0.7, emissive: B.rim, emissiveIntensity: 0.12 }));
-    gold.position.y = 0.06;
-    G.add(gold);
-
-    // the cross: every cell of the track and home columns as its own tile
-    const tileGeo = slab(0.9, 0.9, 0.16, TOP, 0.03);
-    const cells = [];
-    const starSet = new Set(STAR_CELLS);
-    const tintOf = (corner) => colorOf(corner);
-    const startCell = new Map(START.map((idx, corner) => [idx, corner]));
-    TRACK.forEach(([cx, cy], idx) => {
-      let c = new Color(B.tile[idx % 2 ? 1 : 0]);
-      if (startCell.has(idx)) c = tintOf(startCell.get(idx)).clone().lerp(new Color('#ffffff'), 0.25);
-      else if (starSet.has(idx)) c = new Color(B.tile[0]).lerp(new Color(B.star), 0.2);
-      cells.push({ cx, cy, c });
-    });
-    HOME_COLUMN.forEach((col, corner) => col.forEach(([cx, cy], i) => cells.push({ cx, cy, c: tintOf(corner).clone().lerp(new Color('#ffffff'), 0.08 + i * 0.07) })));
-    const tiles = new InstancedMesh(tileGeo, new MeshStandardMaterial({ roughness: 0.62, metalness: 0.04 }), cells.length);
-    const d = new Object3D();
-    cells.forEach((c, i) => {
-      d.position.set(c.cx + 0.5 - HALF, 0, c.cy + 0.5 - HALF);
-      d.updateMatrix();
-      tiles.setMatrixAt(i, d.matrix);
-      tiles.setColorAt(i, c.c);
-    });
-    tiles.castShadow = true;
-    tiles.receiveShadow = true;
-    G.add(tiles);
-
-    // safe-house stars: a gold star on a glowing pad
-    const starGeo = new ExtrudeGeometry(starShape(0.32, 0.14), { depth: 0.05, bevelEnabled: true, bevelThickness: 0.015, bevelSize: 0.015, bevelSegments: 1 });
-    starGeo.rotateX(-PI / 2);
-    for (const idx of STAR_CELLS) {
-      const [cx, cy] = TRACK[idx];
-      const x = cx + 0.5 - HALF;
-      const z = cy + 0.5 - HALF;
-      const star = new Mesh(starGeo, new MeshStandardMaterial({ color: B.star, roughness: 0.25, metalness: 0.6, emissive: B.star, emissiveIntensity: 0.55 }));
-      star.position.set(x, TOP, z);
-      star.castShadow = true;
-      G.add(star);
-      const glow = new Mesh(new PlaneGeometry(1.9, 1.9), new MeshBasicMaterial({ map: glowTexture(), color: B.star, transparent: true, opacity: 0.55, depthWrite: false, blending: AdditiveBlending }));
-      glow.rotation.x = -PI / 2;
-      glow.position.set(x, TOP + 0.02, z);
-      glow.renderOrder = 5;
-      G.add(glow);
-      this.stars.push({ star, glow, phase: random() * TAU });
-    }
-
-    // centre: four coloured wedges and a gem
-    const wedges = [
-      [[6, 9], [9, 9]], [[6, 6], [6, 9]], [[6, 6], [9, 6]], [[9, 6], [9, 9]],
-    ];
-    wedges.forEach(([a, b], corner) => {
-      const s = new Shape();
-      s.moveTo(0, 0);
-      s.lineTo(a[0] - 7.5, -(a[1] - 7.5));
-      s.lineTo(b[0] - 7.5, -(b[1] - 7.5));
-      s.closePath();
-      const g = new ExtrudeGeometry(s, { depth: TOP, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.03, bevelSegments: 1 });
-      g.rotateX(-PI / 2);
-      g.scale(0.97, 1, 0.97);
-      const m = new Mesh(g, new MeshStandardMaterial({ color: colorOf(corner), roughness: 0.5 }));
-      m.receiveShadow = true;
-      m.castShadow = true;
-      G.add(m);
-    });
-    const gemMat = new MeshStandardMaterial({ color: '#ffffff', emissive: B.rim, emissiveIntensity: 0.6, roughness: 0.12, metalness: 0.2, flatShading: true });
-    const gem = new Mesh(new OctahedronGeometry(0.42), gemMat);
-    gem.scale.y = 1.5;
-    gem.position.set(0, 1.0, 0);
-    gem.castShadow = true;
-    G.add(gem);
-    const gemGlow = new Mesh(new PlaneGeometry(3.2, 3.2), new MeshBasicMaterial({ map: glowTexture(), color: B.rim, transparent: true, opacity: 0.55, depthWrite: false, blending: AdditiveBlending }));
-    gemGlow.rotation.x = -PI / 2;
-    gemGlow.position.y = TOP + 0.03;
-    gemGlow.renderOrder = 5;
-    G.add(gemGlow);
-    this.gem = gem;
-    this.gemGlow = gemGlow;
-
-    // the four yards, each in the style of its team's biome
-    for (let corner = 0; corner < 4; corner++) {
-      const team = teamOf(corner);
-      const [ox, oy] = YARD_ORIGIN[corner];
-      const cx = ox + 3 - HALF;
-      const cz = oy + 3 - HALF;
-      const yard = new Group();
-      yard.position.set(cx, 0, cz);
-      G.add(yard);
-      const col = colorOf(corner);
-      const frame = new Mesh(ringSlab(6.02, 5.4, 0.6, 0.3), new MeshStandardMaterial({ color: col, roughness: 0.45, metalness: 0.1 }));
-      frame.castShadow = true;
-      frame.receiveShadow = true;
-      yard.add(frame);
-      const glow = new Mesh(ringSlab(6.2, 5.35, 0.7, 0.02), new MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, depthWrite: false, blending: AdditiveBlending }));
-      glow.position.y = 0.33;
-      glow.renderOrder = 6;
-      yard.add(glow);
-      this.yardGlow.push(glow);
-      this.biome(yard, biomeOf(team), col, live(corner), B);
-      // a pad for each token
-      for (let k = 0; k < 4; k++) {
-        const [px, py] = pointOf(corner, -1, k);
-        if (biomeOf(team) !== 'aquatic') {
-          const pad = new Mesh(new CylinderGeometry(0.62, 0.66, 0.04, 32), new MeshStandardMaterial({ color: col.clone().lerp(new Color('#ffffff'), 0.3), roughness: 0.55 }));
-          pad.position.set(px - HALF - cx, 0.1, py - HALF - cz);
-          pad.receiveShadow = true;
-          yard.add(pad);
-        }
-        const ring = new Mesh(new RingGeometry(0.5, 0.58, 32), new MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.55, depthWrite: false }));
-        ring.rotation.x = -PI / 2;
-        ring.position.set(px - HALF - cx, 0.125, py - HALF - cz);
-        yard.add(ring);
-      }
-    }
-  }
-
-  /** The floor and the scenery of one yard. `yard` is centred on the yard. */
-  biome(yard, kind, teamColor, live, B) {
-    const dim = live ? 1 : 0.45;
-    const floorY = 0.1;
-    const add = (m) => yard.add(m);
-    if (kind === 'aquatic') {
-      const geo = new PlaneGeometry(5.3, 5.3, 40, 40);
-      geo.rotateX(0);
-      const mat = new ShaderMaterial({
-        uniforms: { uTime: this.uniforms.uTime, uDeep: { value: new Color(live ? '#0b5fa5' : '#4d6a80') }, uShallow: { value: new Color(live ? '#5fd0ee' : '#9bb4c2') } },
-        vertexShader: WATER_VS, fragmentShader: WATER_FS,
-      });
-      const w = new Mesh(geo, mat);
-      w.rotation.x = -PI / 2;
-      w.position.y = 0.108;
-      add(w);
-      this.waters.push(w);
-      // stones around the pool
-      const rr2 = rand(5);
-      for (let i = 0; i < 9; i++) {
-        const a = rr2() * TAU;
-        const r = 2.35 + rr2() * 0.3;
-        const s = new Mesh(new SphereGeometry(1, 10, 8), new MeshStandardMaterial({ color: tint('#8fa3ad', rr2() * 0.3 - 0.1), roughness: 0.85 }));
-        s.scale.set(0.2 + rr2() * 0.18, 0.12 + rr2() * 0.1, 0.2 + rr2() * 0.18);
-        s.position.set(cos(a) * r, 0.3, sin(a) * r);
-        s.castShadow = true;
-        add(s);
-      }
-    } else if (kind === 'savanna') {
-      const tex = canvasTex(256, 256, (g, w, h) => {
-        g.fillStyle = '#d8b04a';
-        g.fillRect(0, 0, w, h);
-        const r = rand(9);
-        for (let i = 0; i < 900; i++) {
-          g.fillStyle = r() < 0.5 ? 'rgba(168,120,40,0.35)' : 'rgba(255,230,140,0.3)';
-          g.fillRect(r() * w, r() * h, 2 + r() * 3, 2 + r() * 3);
-        }
-      }, 1);
-      const f = new Mesh(slab(5.4, 5.4, 0.45, floorY, 0.01), new MeshStandardMaterial({ map: tex, color: new Color('#ffffff').multiplyScalar(dim), roughness: 0.95 }));
-      f.receiveShadow = true;
-      add(f);
-      this.grass(yard, live ? '#e8c441' : '#a79b6a', 520, 2.5);
-      // a little acacia in the corner furthest from the board's centre
-      const sx = yard.position.x < 0 ? -1 : 1;
-      const sz = yard.position.z < 0 ? -1 : 1;
-      const tr = new Group();
-      tr.position.set(sx * 2.2, 0.1, sz * 2.2);
-      const trunk = new Mesh(new CylinderGeometry(0.06, 0.09, 0.9, 8), new MeshStandardMaterial({ color: '#6a4426', roughness: 0.9 }));
-      trunk.position.y = 0.45;
-      trunk.castShadow = true;
-      tr.add(trunk);
-      const can = new Mesh(new SphereGeometry(1, 14, 8), new MeshStandardMaterial({ color: live ? '#6f9a3c' : '#7b8566', roughness: 0.85 }));
-      can.scale.set(0.62, 0.17, 0.62);
-      can.position.y = 0.98;
-      can.castShadow = true;
-      tr.add(can);
-      add(tr);
-      this.pulses.push({ obj: can, kind: 'sway', phase: random() * TAU });
-    } else if (kind === 'sky') {
-      const tex = canvasTex(256, 256, (g, w, h) => {
-        const gr = g.createLinearGradient(0, 0, 0, h);
-        gr.addColorStop(0, '#bfe4ff');
-        gr.addColorStop(1, '#ffe3e6');
-        g.fillStyle = gr;
-        g.fillRect(0, 0, w, h);
-        const r = rand(4);
-        for (let i = 0; i < 30; i++) {
-          g.fillStyle = 'rgba(255,255,255,0.35)';
-          g.beginPath();
-          g.ellipse(r() * w, r() * h, 18 + r() * 30, 8 + r() * 12, 0, 0, TAU);
-          g.fill();
-        }
-      }, 1);
-      const f = new Mesh(slab(5.4, 5.4, 0.45, floorY, 0.01), new MeshStandardMaterial({ map: tex, color: new Color('#ffffff').multiplyScalar(dim), roughness: 0.8 }));
-      f.receiveShadow = true;
-      add(f);
-      // puffy clouds that bob slowly
-      const cm = new MeshStandardMaterial({ color: '#ffffff', roughness: 1, emissive: '#ffd6dc', emissiveIntensity: 0.12 });
-      const r3 = rand(3);
-      for (let c = 0; c < 6; c++) {
-        const cg = new Group();
-        const a = r3() * TAU;
-        const rad = 1.7 + r3() * 0.8;
-        cg.position.set(cos(a) * rad, 0.35 + r3() * 0.1, sin(a) * rad);
-        for (let j = 0; j < 4; j++) {
-          const s = new Mesh(new SphereGeometry(1, 12, 10), cm);
-          const sc = 0.2 + r3() * 0.14;
-          s.scale.set(sc * 1.3, sc, sc * 1.1);
-          s.position.set((j - 1.5) * 0.2, r3() * 0.05, r3() * 0.12 - 0.06);
-          s.castShadow = true;
-          cg.add(s);
-        }
-        add(cg);
-        this.pulses.push({ obj: cg, kind: 'bob', phase: r3() * TAU, y: cg.position.y });
-      }
-    } else {
-      // foliage: moss, lily pads and flowers
-      const tex = canvasTex(256, 256, (g, w, h) => {
-        g.fillStyle = '#2f8f45';
-        g.fillRect(0, 0, w, h);
-        const r = rand(6);
-        for (let i = 0; i < 700; i++) {
-          g.fillStyle = r() < 0.5 ? 'rgba(20,90,40,0.4)' : 'rgba(150,220,110,0.35)';
-          g.fillRect(r() * w, r() * h, 2 + r() * 4, 2 + r() * 4);
-        }
-      }, 1);
-      const f = new Mesh(slab(5.4, 5.4, 0.45, floorY, 0.01), new MeshStandardMaterial({ map: tex, color: new Color('#ffffff').multiplyScalar(dim), roughness: 0.95 }));
-      f.receiveShadow = true;
-      add(f);
-      const r4 = rand(8);
-      const padMat = new MeshStandardMaterial({ color: live ? '#47b85a' : '#7a9a80', roughness: 0.6, side: DoubleSide });
-      for (let i = 0; i < 9; i++) {
-        const a = r4() * TAU;
-        const rad = 1.4 + r4() * 1.1;
-        const pad = new Mesh(new CircleGeometry(0.3 + r4() * 0.16, 20, 0.35, TAU - 0.7), padMat);
-        pad.rotation.x = -PI / 2;
-        pad.rotation.z = r4() * TAU;
-        pad.position.set(cos(a) * rad, 0.13 + i * 0.001, sin(a) * rad);
-        pad.receiveShadow = true;
-        add(pad);
-      }
-      const petal = ['#ff7aa8', '#ffd23f', '#ffffff', '#c78bff'];
-      for (let i = 0; i < 12; i++) {
-        const a = r4() * TAU;
-        const rad = 1.3 + r4() * 1.3;
-        const fl = new Group();
-        fl.position.set(cos(a) * rad, 0.12, sin(a) * rad);
-        const stem = new Mesh(new CylinderGeometry(0.012, 0.012, 0.28, 5), new MeshStandardMaterial({ color: '#2f7a3a' }));
-        stem.position.y = 0.14;
-        fl.add(stem);
-        const head = new Mesh(new SphereGeometry(0.07, 8, 6), new MeshStandardMaterial({ color: petal[i % 4], roughness: 0.5, emissive: petal[i % 4], emissiveIntensity: 0.15 }));
-        head.position.y = 0.3;
-        head.castShadow = true;
-        fl.add(head);
-        add(fl);
-        this.pulses.push({ obj: fl, kind: 'sway', phase: r4() * TAU });
-      }
-      this.grass(yard, live ? '#3fae52' : '#7a9a80', 260, 2.4, 0.22);
-    }
-  }
-
-  /** Swaying grass: blades are instanced and bent in the vertex shader. */
-  grass(yard, color, count, spread, height = 0.34) {
-    const g = new ExtrudeGeometry((() => {
-      const s = new Shape();
-      s.moveTo(-0.03, 0);
-      s.lineTo(0.03, 0);
-      s.lineTo(0, 1);
-      s.closePath();
-      return s;
-    })(), { depth: 0.004, bevelEnabled: false });
-    const m = new MeshStandardMaterial({ color: '#ffffff', roughness: 0.8, side: DoubleSide });
-    const uniforms = this.uniforms;
-    m.onBeforeCompile = (sh) => {
-      sh.uniforms.uTime = uniforms.uTime;
-      sh.vertexShader = 'uniform float uTime;\n' + sh.vertexShader.replace(
-        '#include <begin_vertex>',
-        `#include <begin_vertex>
-         float bend = position.y * position.y;
-         transformed.x += sin(uTime*2.0 + instanceMatrix[3].x*1.7 + instanceMatrix[3].z*1.3) * 0.12 * bend * ${(height * 2.2).toFixed(2)};
-         transformed.z += cos(uTime*1.7 + instanceMatrix[3].z*1.9) * 0.07 * bend;`
-      );
-    };
-    m.customProgramCacheKey = () => 'grass' + height;
-    const mesh = new InstancedMesh(g, m, count);
-    const d = new Object3D();
-    const r = rand(count);
-    const c = new Color();
-    for (let i = 0; i < count; i++) {
-      const x = (r() * 2 - 1) * spread;
-      const z = (r() * 2 - 1) * spread;
-      d.position.set(x, 0.1, z);
-      d.rotation.set(0, r() * TAU, (r() - 0.5) * 0.3);
-      d.scale.set(1, height * (0.6 + r() * 0.8), 1);
-      d.updateMatrix();
-      mesh.setMatrixAt(i, d.matrix);
-      mesh.setColorAt(i, c.set(color).offsetHSL((r() - 0.5) * 0.04, 0, (r() - 0.5) * 0.14));
-    }
-    mesh.receiveShadow = true;
-    yard.add(mesh);
-  }
-
-  update(t, dt, activeCorner) {
-    this.uniforms.uTime.value = t;
-    for (const s of this.stars) {
-      const k = 0.5 + 0.5 * sin(t * 2.2 + s.phase);
-      s.glow.material.opacity = 0.3 + 0.4 * k;
-      s.star.rotation.y = t * 0.8 + s.phase;
-      s.star.material.emissiveIntensity = 0.4 + 0.5 * k;
-    }
-    for (const p of this.pulses) {
-      if (p.kind === 'bob') p.obj.position.y = p.y + sin(t * 0.8 + p.phase) * 0.05;
-      else p.obj.rotation.z = sin(t * 1.6 + p.phase) * 0.08;
-    }
-    this.gem.rotation.y = t * 0.9;
-    this.gem.position.y = 1.0 + sin(t * 1.6) * 0.08;
-    this.gemGlow.material.opacity = 0.35 + 0.2 * sin(t * 2.1);
-    this.gem.material.emissiveIntensity = 0.45 + 0.3 * sin(t * 2.1);
-    this.yardGlow.forEach((g, corner) => {
-      g.material.opacity = corner === activeCorner ? 0.35 + 0.35 * sin(t * 4) : 0;
-    });
-  }
-
-  dispose() {
-    this.group.traverse((o) => {
-      if (o.geometry) o.geometry.dispose();
-      if (o.material && !o.material.userData.shared) o.material.dispose();
-    });
-  }
-}
-
-function rand(seed) {
-  let s = seed * 9301 + 49297;
-  return () => {
-    s = (s * 9301 + 49297) % 233280;
-    return s / 233280;
-  };
-}
+// -------------------------------------------------------------- tokens ---
 
 /** One animal on the board. */
 class TokenView {
@@ -856,8 +358,6 @@ class TokenView {
     this.world = world;
     this.tk = tk;
     this.rig = buildAnimal(member && member.animal);
-    // Balanced quality: the flat blob under each animal stands in for its shadow
-    if (world.quality !== 'high') this.rig.root.traverse((m) => { if (m.isMesh) m.castShadow = false; });
     this.spec = this.rig.spec;
     this.root = new Group();
     this.root.add(this.rig.root);
@@ -874,11 +374,12 @@ class TokenView {
     world.scene.add(this.ring);
     this.biome = this.spec.biome;
     if (this.biome === 'aquatic') {
+      // swimmers carry a little pool with them when they are out on the stone
       this.pond = new Group();
       const disc = new Mesh(new CircleGeometry(0.66, 36), new MeshBasicMaterial({ color: '#6fd6f5', transparent: true, opacity: 0.45, depthWrite: false }));
       disc.rotation.x = -PI / 2;
       this.pond.add(disc);
-      this.pondRings = [0, 1].map((i) => {
+      this.pondRings = [0, 1].map(() => {
         const r = new Mesh(new RingGeometry(0.9, 1, 36), new MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.5, depthWrite: false }));
         r.rotation.x = -PI / 2;
         this.pond.add(r);
@@ -889,7 +390,6 @@ class TokenView {
     }
     world.scene.add(this.root);
     this.state = { t: 0, amt: 0, speed: 0, mode: 'walk', ph: 0, lift: 0, turn: 0, dance: 0, danceT: 0, dm: 0, mood: 'idle' };
-    this.lastStep = 0;
   }
 
   update(dt, t, danceSpot) {
@@ -931,17 +431,20 @@ class TokenView {
     if (tk.mood === 'dizzy') this.root.rotation.z = sin(t * 14) * 0.2;
     else this.root.rotation.z = 0;
     this.root.scale.set(grow * tk.sqx, grow * tk.sqy, grow * tk.sqx);
-    // ground shadow: smaller and fainter the higher the animal is
+    // contact shadow: smaller and fainter the higher the animal is
     const h = y - TOP + (this.rig.hover || 0);
     const k = clamp(1 - h * 0.35, 0.35, 1);
     const sr = (this.rig.shadowR || 0.4) * 1.35 * tk.scale * BODY * k;
     this.blob.position.set(x, TOP + 0.012, z);
     this.blob.scale.set(sr * 2, sr * 2, 1);
-    this.blob.material.opacity = 0.75 * k;
+    this.blob.material.opacity = 0.7 * k;
     this.ring.position.set(x, TOP + 0.03, z);
     this.ring.scale.setScalar(tk.scale * BODY * (1 + 0.06 * sin(t * 6)));
     this.ring.material.opacity = movable ? 0.55 + 0.35 * sin(t * 6) : 0;
     if (this.pond) {
+      // only out on the track: in the lagoon the water is already there
+      const inYard = tk.pos < 0;
+      this.pond.visible = !inYard && tk.pos !== 56;
       this.pond.position.set(x, TOP + 0.02, z);
       this.pond.scale.setScalar(tk.scale * BODY);
       this.pondRings.forEach((r, i) => {
@@ -949,21 +452,152 @@ class TokenView {
         r.scale.setScalar(0.45 + ph * 0.65);
         r.material.opacity = 0.5 * (1 - ph);
       });
-      this.pond.visible = tk.pos !== 56;
+      this.blob.visible = !inYard;
     }
   }
 
   dispose() {
     this.world.scene.remove(this.root, this.blob, this.ring);
     if (this.pond) this.world.scene.remove(this.pond);
+    if (this.rig.dispose) this.rig.dispose();
   }
 }
+
+// ----------------------------------------------------------------- die ---
+
+// When the die touches down (fractions of the roll) and how high each bounce goes.
+const HIT = [0.36, 0.64, 0.84, 0.95];
+const BOUNCE = [1.0, 0.34, 0.09];
+
+/** The die that is thrown onto the middle of the board: it drops in, bounces three times and settles. */
+class TableDie {
+  constructor(world) {
+    this.world = world;
+    this.die = makeDie(8);
+    this.size = 0.92;
+    this.group = this.die.group;
+    this.group.visible = false;
+    this.group.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+    world.scene.add(this.group);
+    this.blob = new Mesh(new PlaneGeometry(1, 1), new MeshBasicMaterial({ map: blobTexture(), transparent: true, opacity: 0.7, depthWrite: false }));
+    this.blob.rotation.x = -PI / 2;
+    this.blob.renderOrder = 2;
+    this.blob.visible = false;
+    world.scene.add(this.blob);
+    this.active = false;
+    this.hold = 0;
+    this.glow = 0;
+    this.q1 = new Quaternion();
+    this.spin = new Quaternion();
+    this.axis = new Vector3(1, 0, 0);
+    this.rest = TOP + 0.03 + this.size / 2;
+  }
+
+  look(d) {
+    this.die.look(d);
+    this.die.setGlow(0);
+  }
+
+  /** Throw the die from (sx, sz) toward the centre; resolves when it has settled on `value`. */
+  roll(value, ms, sx, sz, onHit) {
+    if (this.done) this.done();
+    this.value = value;
+    this.T = max(0.3, ms / 1000);
+    this.t = 0;
+    this.sx = sx;
+    this.sz = sz;
+    this.hits = 0;
+    this.onHit = onHit;
+    this.active = true;
+    this.hold = 0;
+    this.glow = 0.2;
+    this.q1.setFromAxisAngle(UP, rr(-0.5, 0.5)).multiply(faceQuat(value, UP));
+    // it rolls forward along its path, with a little sideways tumble
+    const l = Math.hypot(sx, sz) || 1;
+    this.axis.set(sz / l + rr(-0.3, 0.3), rr(-0.25, 0.25), -sx / l + rr(-0.3, 0.3)).normalize();
+    this.turns = rr(2.2, 3.4);
+    this.group.visible = true;
+    this.blob.visible = true;
+    this.group.scale.setScalar(this.size);
+    return new Promise((resolve) => {
+      this.done = () => {
+        this.done = null;
+        resolve();
+      };
+    });
+  }
+
+  update(dt) {
+    if (!this.group.visible) return;
+    const w = this.world;
+    if (this.active) {
+      this.t += dt;
+      const u = min(1, this.t / this.T);
+      let y = 0;
+      if (u < HIT[0]) {
+        const k = u / HIT[0];
+        y = 3.6 * (1 - k * k); // the drop
+      } else {
+        for (let i = 0; i < 3; i++) {
+          if (u < HIT[i + 1]) {
+            const k = (u - HIT[i]) / (HIT[i + 1] - HIT[i]);
+            y = BOUNCE[i] * 4 * k * (1 - k);
+            break;
+          }
+        }
+      }
+      while (this.hits < 4 && u >= HIT[this.hits]) {
+        const i = this.hits++;
+        if (this.onHit) this.onHit(i);
+        if (i < 2) {
+          const e0 = 1 - (1 - min(1, HIT[i] / 0.84)) ** 2.2;
+          w.rings.spawn(lerp(this.sx, 0, e0), TOP + 0.05, lerp(this.sz, 0, e0), { color: '#fff3cf', r0: 0.3, r1: 1.1 - i * 0.3, life: 0.35, a: 0.5 - i * 0.2 });
+          if (i === 0) w.shake = 0.5;
+        }
+      }
+      const e = 1 - (1 - min(1, u / 0.84)) ** 2.2;
+      const s = 1 - (1 - min(1, u / 0.92)) ** 2;
+      const left = (1 - s) * this.turns * TAU; // spin still to come
+      this.spin.setFromAxisAngle(this.axis, left);
+      this.group.quaternion.copy(this.spin).multiply(this.q1);
+      // a spinning cube needs more room under it than one lying flat
+      const clear = this.size * 0.34 * min(1, left / 0.9);
+      this.group.position.set(lerp(this.sx, 0, e), this.rest + y + clear, lerp(this.sz, 0, e));
+      if (u >= 1) {
+        this.active = false;
+        this.hold = 1.35;
+        this.group.quaternion.copy(this.q1);
+        if (this.value === 6) {
+          this.glow = 1;
+          w.celebrate(7.5, 7.5, '#' + this.die.glow.getHexString());
+          w.pulse('six');
+        }
+        if (this.done) this.done();
+      }
+    } else {
+      this.hold -= dt;
+      if (this.hold < 0.25) this.group.scale.setScalar(this.size * max(0, this.hold / 0.25));
+      if (this.hold <= 0) {
+        this.group.visible = false;
+        this.blob.visible = false;
+      }
+    }
+    this.glow = max(0.12, this.glow - dt * 0.9);
+    this.die.setGlow(this.glow);
+    const h = this.group.position.y - this.rest;
+    const k = clamp(1 - h * 0.25, 0.25, 1) * (this.group.scale.x / this.size);
+    this.blob.position.set(this.group.position.x, TOP + 0.045, this.group.position.z);
+    this.blob.scale.set(1.7 * k, 1.7 * k, 1);
+    this.blob.material.opacity = 0.75 * k;
+  }
+}
+
+// --------------------------------------------------------------- world ---
 
 export class World3D {
   static supported() {
     try {
-      const c = document.createElement('canvas');
-      return !!(c.getContext('webgl2') || c.getContext('webgl'));
+      return !!document.createElement('canvas').getContext('webgl2');
     } catch {
       return false;
     }
@@ -974,14 +608,15 @@ export class World3D {
     this.canvas = document.createElement('canvas');
     this.ok = false;
     try {
-      this.gl = new WebGLRenderer({ canvas: this.canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
+      this.gl = new WebGLRenderer({ canvas: this.canvas, antialias: false, alpha: true, powerPreference: 'high-performance' });
     } catch {
       return;
     }
     const gl = this.gl;
+    gl.setPixelRatio(1);
     gl.outputColorSpace = SRGBColorSpace;
     gl.toneMapping = ACESFilmicToneMapping;
-    gl.toneMappingExposure = 1.08;
+    gl.toneMappingExposure = 1.0;
     gl.shadowMap.enabled = true;
     gl.shadowMap.type = PCFSoftShadowMap;
     gl.setClearColor(0x000000, 0);
@@ -990,70 +625,108 @@ export class World3D {
       this.ok = false;
     });
     this.canvas.addEventListener('webglcontextrestored', () => {
+      // everything baked on the GPU is gone: bake it again
       this.ok = true;
+      this.stale = true;
       this.key = '';
     });
     this.scene = new Scene();
-    this.camera = new PerspectiveCamera(FOV, 1, 1, 80);
-    this.sun = new DirectionalLight(0xfff0d8, 2.7);
-    this.sun.position.set(-6, 12, 8);
+    this.scene.background = new Color('#17110d');
+    this.camera = new PerspectiveCamera(FOV, 1, 1, 90);
+
+    // studio lighting: a warm sun that casts the shadows, a cool fill, a warm bounce and a rim from behind
+    this.sun = new DirectionalLight(0xfff0d6, 2.4);
+    this.sun.position.set(-7, 13, 8);
     this.sun.castShadow = true;
-    this.sun.shadow.camera.left = -10;
-    this.sun.shadow.camera.right = 10;
-    this.sun.shadow.camera.top = 10;
-    this.sun.shadow.camera.bottom = -10;
-    this.sun.shadow.camera.near = 2;
-    this.sun.shadow.camera.far = 36;
-    this.sun.shadow.bias = -0.0004;
+    const sc = this.sun.shadow.camera;
+    sc.left = -10.5; sc.right = 10.5; sc.top = 10.5; sc.bottom = -10.5; sc.near = 2; sc.far = 40;
+    this.sun.shadow.bias = -0.0003;
     this.sun.shadow.normalBias = 0.03;
     this.scene.add(this.sun);
-    this.scene.add(new HemisphereLight(0xcfe8ff, 0x4d5c3a, 1.0));
-    const rim = new DirectionalLight(0x9fd8ff, 0.9);
-    rim.position.set(7, 5, -9);
-    this.scene.add(rim);
-    try {
-      const pm = new PMREMGenerator(gl);
-      this.scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
-      this.scene.environmentIntensity = 0.45;
-      pm.dispose();
-    } catch {
-      /* the lights alone are enough */
-    }
-    this.soft = new SoftPoints(this.scene, 520, false);
-    this.glow = new SoftPoints(this.scene, 360, true);
+    const fill = new DirectionalLight(0xa9c8ff, 0.55);
+    fill.position.set(9, 6, 5);
+    const bounce = new DirectionalLight(0xffd2a0, 0.4);
+    bounce.position.set(2, 3, 11);
+    const rim = new DirectionalLight(0xdcecff, 1.15);
+    rim.position.set(5, 7, -11);
+    this.scene.add(fill, bounce, rim, new HemisphereLight(0xcfe6ff, 0x5a4a3a, 0.3));
+    this.scene.environment = makeEnvironment(gl);
+    this.scene.environmentIntensity = 0.35;
+    this.post = new Post(gl, this.scene, this.camera);
+
+    this.soft = new SoftPoints(this.scene, 560, false);
+    this.glow = new SoftPoints(this.scene, 420, true);
     this.leaves = new Bits(this.scene, 90, leafGeometry);
     this.feathers = new Bits(this.scene, 70, featherGeometry);
     this.blades = new Bits(this.scene, 90, bladeGeometry);
     this.rings = new Rings(this.scene);
     this.streaks = new Streaks(this.scene);
+    this.die = new TableDie(this);
     this.views = new Map();
     this.board = null;
+    this.tex = null;
     this.key = '';
-    this.quality = 'high';
-    this.vp = { x: 0, y: 0, size: 0 };
+    this.quality = 'ultra';
+    this.density = 1;
+    this.texScale = 1;
+    this.vp = { x: 0, y: 0, w: 1, h: 1, S: 1 };
     this.px = 1;
-    this.focus = new Vector3(0, 0.2, 0.3);
-    this.focusTarget = new Vector3(0, 0.2, 0.3);
+    this.mode = 'iso';
+    this.pitch = PITCH_ISO;
+    this.fitPitch = -1;
     this.dist = 22;
+    this.kick = 0;
+    this.kickSide = 1;
+    this.zoom = 0;
+    this.shake = 0;
+    this.focus = CENTER.clone();
+    this.focusTarget = CENTER.clone();
     this.v = new Vector3();
+    // dynamic resolution: the picture is drawn smaller when frames run long
+    this.scale = 1;
+    this.ceil = 1;
+    this.lockScale = typeof navigator !== 'undefined' && !!navigator.webdriver; // no point adapting to a test browser
+    this.acc = 0;
+    this.n = 0;
+    this.calm = 0;
+    this.fps = 60;
     this.ok = true;
     this.time = 0;
   }
 
+  /** 'ultra' (full-size maps, 2048 shadows, dense effects) or 'balanced' (half-size maps, 1024 shadows, half the particles). */
   setQuality(q) {
+    q = q === 'ultra' ? 'ultra' : 'balanced';
+    if (q === this.quality && this.tex) return;
     this.quality = q;
-    const high = q === 'high';
-    this.gl.shadowMap.enabled = true;
-    this.sun.shadow.mapSize.set(high ? 2048 : 1024, high ? 2048 : 1024);
+    const hi = q === 'ultra';
+    this.sun.shadow.mapSize.set(hi ? 2048 : 1024, hi ? 2048 : 1024);
     if (this.sun.shadow.map) {
       this.sun.shadow.map.dispose();
       this.sun.shadow.map = null;
     }
-    this.density = high ? 1 : 0.45;
+    this.density = hi ? 1 : 0.5;
+    this.texScale = hi ? 1 : 0.5;
     this.key = '';
   }
 
-  /** Make or rebuild the board when the theme, rotation or players change. */
+  /** 'iso' (the tilted tabletop view) or 'top' (straight down). The camera glides between them. */
+  setCameraMode(mode) {
+    this.mode = mode === 'top' ? 'top' : 'iso';
+  }
+
+  /** A brief camera accent: 'six', 'capture' or 'sprint'. */
+  pulse(kind) {
+    if (kind === 'sprint') {
+      this.zoom = max(this.zoom, 0.7);
+      return;
+    }
+    this.kick = kind === 'six' ? 1 : 0.8;
+    this.zoom = max(this.zoom, kind === 'six' ? 0.5 : 1);
+    this.kickSide = random() < 0.5 ? -1 : 1;
+  }
+
+  /** Make or rebuild the scenery when the theme, rotation, players or quality change. */
   ensure(r) {
     const key = `${r.theme.id}:${r.theme.rev || 0}:${r.rot}:${r.active.join('')}:${this.quality}`;
     if (key === this.key) return;
@@ -1062,76 +735,105 @@ export class World3D {
       this.scene.remove(this.board.group);
       this.board.dispose();
     }
-    this.board = new Board(this, r.theme, r.rot, r.active);
-    this.scene.add(this.board.group);
     for (const v of this.views.values()) v.dispose();
     this.views.clear();
+    if (this.stale) {
+      this.scene.environment = makeEnvironment(this.gl);
+      if (this.tex) this.tex.dispose();
+      this.tex = null;
+      this.stale = false;
+    }
+    if (!this.tex || this.tex.scale !== this.texScale) {
+      if (this.tex) this.tex.dispose();
+      this.tex = new TexGen(this.gl, this.texScale);
+    }
+    configureAnimals({ tex: this.tex, detail: this.quality === 'ultra' ? 1 : 0 });
+    this.board = new Diorama(this, r.theme, r.rot, r.active);
+    this.scene.add(this.board.group);
+    this.die.look(r.theme.dice);
     this.soft.clear(); this.glow.clear(); this.leaves.clear(); this.feathers.clear(); this.blades.clear(); this.rings.clear(); this.streaks.clear();
   }
 
-  /** Size the canvas for the board and place the camera so the whole board fits. */
-  resize(board, dpr) {
-    const size = Math.round(board.size * 1.14);
-    const px = Math.max(64, Math.round(size * dpr));
-    if (this.canvas.width !== px || this.vp.size !== size || this.dpr !== dpr) {
-      this.dpr = dpr;
-      this.gl.setPixelRatio(1);
-      this.gl.setSize(px, px, false);
+  /**
+   * Size the picture. It is centred on the board and reaches past it along
+   * whichever axis the screen has room, so more of the table shows.
+   */
+  resize(board, dpr, screenW, screenH) {
+    const S = board.size * 1.14;
+    const cx = board.x + board.size / 2;
+    const cy = board.y + board.size / 2;
+    const hw = Math.round(min(S * 0.7, cx, screenW - cx));
+    const hh = Math.round(min(S * 0.7, cy, screenH - cy));
+    const pw = max(64, Math.round(hw * 2 * dpr));
+    const ph = max(64, Math.round(hh * 2 * dpr));
+    this.vp = { x: cx - hw, y: cy - hh, w: hw * 2, h: hh * 2, S };
+    if (this.canvas.width !== pw || this.canvas.height !== ph) {
+      this.gl.setSize(pw, ph, false);
+      this.setScale(this.scale, true);
     }
-    this.vp = { x: board.x + board.size / 2 - size / 2, y: board.y + board.size / 2 - size / 2, size };
-    const uScale = px / (2 * Math.tan((FOV * PI) / 360));
-    this.soft.uniforms.uScale.value = uScale;
-    this.glow.uniforms.uScale.value = uScale;
+    this.camera.aspect = pw / ph;
+    this.camera.updateProjectionMatrix();
+    // fade out over the strip of table between the board and the edge of the picture
+    const fx = clamp(((this.vp.w - S * 0.9) / 2 / this.vp.w) * 0.8, 0.012, 0.12);
+    const fy = clamp(((this.vp.h - S * 0.8) / 2 / this.vp.h) * 0.8, 0.012, 0.14);
+    this.post.setFade(fx, fx, fy, fy);
     this.fit();
   }
 
-  /** Move the camera back until the board spans about 88% of the canvas. */
-  fit() {
+  /** Draw the scene at `s` times the canvas size (the last pass scales it back up). */
+  setScale(s, force) {
+    s = clamp(Math.round(s * 10) / 10, 0.6, 1);
+    if (s === this.scale && !force) return;
+    this.scale = s;
+    const h = this.canvas.height * s;
+    this.post.setSize(this.canvas.width * s, h);
+    const u = h / (2 * Math.tan((FOV * PI) / 360));
+    this.soft.uniforms.uScale.value = u;
+    this.glow.uniforms.uScale.value = u;
+  }
+
+  aim(pitch, dist, focus, roll = 0) {
     const cam = this.camera;
-    const dir = new Vector3(0, sin(PITCH), cos(PITCH));
+    cam.position.set(focus.x, focus.y + sin(pitch) * dist, focus.z + cos(pitch) * dist);
+    cam.up.copy(UP);
+    cam.lookAt(focus);
+    if (roll) cam.rotateZ(roll);
+    cam.updateMatrixWorld(true);
+  }
+
+  /** The distance at which the board spans about 86% of its slot, for the current pitch. */
+  fit() {
+    const { w, h, S } = this.vp;
     let lo = 8;
-    let hi = 60;
-    const corners = [[-8.1, 0, -8.1], [8.1, 0, -8.1], [-8.1, 0, 8.1], [8.1, 0, 8.1]];
+    let hi = 80;
+    const corners = [[-8.4, 0, -8.4], [8.4, 0, -8.4], [-8.4, 0, 8.4], [8.4, 0, 8.4], [-8.4, 0.3, -8.4], [8.4, 0.3, -8.4]];
     for (let i = 0; i < 22; i++) {
       const mid = (lo + hi) / 2;
-      cam.position.copy(this.focus).addScaledVector(dir, mid);
-      cam.lookAt(this.focus);
-      cam.updateMatrixWorld(true);
-      cam.updateProjectionMatrix();
+      this.aim(this.pitch, mid, CENTER);
       let m = 0;
       for (const c of corners) {
-        this.v.set(c[0], c[1], c[2]).project(cam);
-        m = max(m, abs(this.v.x), abs(this.v.y) * 1.05);
+        this.v.set(c[0], c[1], c[2]).project(this.camera);
+        m = max(m, (abs(this.v.x) * w) / S, ((abs(this.v.y) * h) / S) * 1.05);
       }
       if (m > 0.86) lo = mid;
       else hi = mid;
     }
     this.dist = hi;
-    this.dir = dir;
-    this.placeCamera();
-    this.px = this.vp.size / (2 * Math.tan((FOV * PI) / 360) * this.dist);
-  }
-
-  placeCamera() {
-    const cam = this.camera;
-    cam.position.copy(this.focus).addScaledVector(this.dir, this.dist);
-    cam.lookAt(this.focus);
-    cam.updateMatrixWorld(true);
+    this.fitPitch = this.pitch;
+    this.px = this.vp.h / (2 * Math.tan((FOV * PI) / 360) * this.dist);
+    this.aim(this.pitch, this.dist, this.focus);
   }
 
   /** Board position (grid units, height in cells) to a point on the 2D canvas, in css pixels. */
   project(gx, gy, h = 0) {
     this.v.set(gx - HALF, h, gy - HALF).project(this.camera);
-    const s = this.vp.size;
-    return [this.vp.x + (this.v.x * 0.5 + 0.5) * s, this.vp.y + (1 - (this.v.y * 0.5 + 0.5)) * s];
+    return [this.vp.x + (this.v.x * 0.5 + 0.5) * this.vp.w, this.vp.y + (1 - (this.v.y * 0.5 + 0.5)) * this.vp.h];
   }
 
-  /** Pixels per cell near a board point. */
-  unitAt(gx, gy) {
-    const [x0, y0] = this.project(gx, gy, 0);
-    const [x1] = this.project(gx + 1, gy, 0);
-    void y0;
-    return abs(x1 - x0);
+  /** Throw the die for `seat`. Resolves when it has landed; `onHit(i)` fires at each bounce. */
+  rollDie(value, ms, corner, onHit) {
+    const [ox, oy] = YARD_ORIGIN[corner] || [6, 6];
+    return this.die.roll(value, ms, (ox + 3 - HALF) * 0.75, (oy + 3 - HALF) * 0.75, onHit);
   }
 
   // ------------------------------------------------------------ frame ---
@@ -1139,19 +841,31 @@ export class World3D {
   update(r, dt) {
     this.time += dt;
     const t = this.time;
-    // ease the camera toward the active player's side of the board
+    // camera: glide between the two views, lean toward the player whose turn it is, and settle after an accent
+    const top = this.mode === 'top';
+    this.pitch += ((top ? PITCH_TOP : PITCH_ISO) - this.pitch) * (1 - Math.exp(-dt * 4.5));
+    if (abs(this.pitch - this.fitPitch) > 0.0015) this.fit();
     const seat = r.activeSeat;
+    const lean = top ? 0.02 : 0.08;
     if (seat >= 0 && r.active[seat]) {
       const [gx, gy] = pointOf(r.cornerOf(seat), -1, 0);
-      this.focusTarget.set((gx - HALF) * 0.08, 0.2, (gy - HALF) * 0.08 + 0.25);
+      this.focusTarget.set((gx - HALF) * lean, CENTER.y, (gy - HALF) * lean + (top ? 0 : 0.25));
     } else {
-      this.focusTarget.set(0, 0.2, 0.25);
+      this.focusTarget.set(0, CENTER.y, top ? 0 : 0.25);
     }
     this.focus.lerp(this.focusTarget, min(1, dt * 2.2));
-    this.placeCamera();
+    this.kick *= Math.exp(-dt * 2.4);
+    this.zoom *= Math.exp(-dt * 3);
+    this.shake *= Math.exp(-dt * 9);
+    this.v.copy(this.focus);
+    if (this.shake > 0.01) {
+      this.v.x += sin(t * 71) * 0.05 * this.shake;
+      this.v.z += cos(t * 83) * 0.05 * this.shake;
+    }
+    const f = this.v.clone();
+    this.aim(this.pitch - this.kick * (top ? 0.03 : 0.085), this.dist * (1 - this.zoom * 0.045), f, this.kick * 0.012 * this.kickSide);
     const activeCorner = seat >= 0 ? r.cornerOf(seat) : -1;
     this.board.update(t, dt, activeCorner);
-    // tokens
     for (const tk of r.tokens) {
       const id = tk.seat * 4 + tk.k;
       let v = this.views.get(id);
@@ -1163,7 +877,7 @@ export class World3D {
       v.tk = tk;
       v.update(dt, t, r.isDanceSpot(tk));
     }
-    // particles
+    this.die.update(dt);
     this.soft.update(dt);
     this.glow.update(dt);
     this.leaves.update(dt, t);
@@ -1197,19 +911,51 @@ export class World3D {
       }
       const [gx, gy] = mv.dests[i];
       g.visible = true;
-      g.position.set(gx - HALF, TOP + 0.04, gy - HALF);
+      g.position.set(gx - HALF, TOP + 0.05, gy - HALF);
       const k = 0.5 + 0.5 * sin(t * 6);
       g.scale.setScalar(1 + k * 0.3);
-      const col = new Color(r.theme.teams[mv.seat].color).lerp(new Color('#ffffff'), 0.25);
-      g.children[0].material.color.copy(col);
+      g.children[0].material.color.set(r.theme.teams[mv.seat].color).lerp(new Color('#ffffff'), 0.25);
     });
   }
 
   render(ctx) {
     if (!this.ok) return false;
-    const gl = this.gl;
-    gl.render(this.scene, this.camera);
-    ctx.drawImage(this.canvas, this.vp.x, this.vp.y, this.vp.size, this.vp.size);
+    // keep an eye on the frame time and trade resolution for smoothness
+    const now = performance.now();
+    if (this.last) {
+      const ms = now - this.last;
+      if (ms < 500) {
+        this.acc += ms;
+        this.n++;
+      }
+    }
+    this.last = now;
+    if (this.n >= 45) {
+      const avg = this.acc / this.n;
+      this.acc = 0;
+      this.n = 0;
+      this.fps = 1000 / avg;
+      if (!this.lockScale) {
+        if (avg > 21.5 && this.scale > 0.6) {
+          // an increase that did not hold is not tried again
+          if (this.calm < 3 && this.raised) this.ceil = this.scale - 0.1;
+          this.setScale(this.scale - 0.1);
+          this.calm = 0;
+          this.raised = false;
+        } else if (avg < 18) {
+          this.calm++;
+          if (this.calm >= 14 && this.scale < this.ceil) {
+            this.setScale(this.scale + 0.1);
+            this.calm = 0;
+            this.raised = true;
+          }
+        } else {
+          this.calm = 0;
+        }
+      }
+    }
+    this.post.render();
+    ctx.drawImage(this.canvas, this.vp.x, this.vp.y, this.vp.w, this.vp.h);
     return true;
   }
 
@@ -1341,17 +1087,20 @@ export class World3D {
 
   /** A head-and-shoulders picture of an animal, for the portraits. Returns a canvas. */
   shoot(animalId, size = 256, yaw = 0.5) {
+    if (!this.tex) this.tex = new TexGen(this.gl, this.texScale);
+    configureAnimals({ tex: this.tex, detail: 1 });
     const rig = buildAnimal(animalId);
     const scene = new Scene();
-    scene.add(new HemisphereLight(0xffffff, 0x6a7a8a, 1.5));
-    const key = new DirectionalLight(0xfff2dd, 3);
+    scene.add(new HemisphereLight(0xffffff, 0x6a7a8a, 0.7));
+    const key = new DirectionalLight(0xfff2dd, 2.6);
     key.position.set(-2, 3, 4);
-    scene.add(key);
-    const fill = new DirectionalLight(0x9fd0ff, 0.8);
+    const fill = new DirectionalLight(0x9fd0ff, 0.7);
     fill.position.set(3, 1, 2);
-    scene.add(fill);
+    const rim = new DirectionalLight(0xdcecff, 1.4);
+    rim.position.set(2, 3, -4);
+    scene.add(key, fill, rim);
     scene.environment = this.scene.environment;
-    scene.environmentIntensity = 0.5;
+    scene.environmentIntensity = 0.45;
     rig.root.rotation.y = yaw;
     rig.update({ t: 0.4, amt: 0, speed: 0, mode: 'walk', ph: 0, lift: 0, turn: 0, dance: 0, danceT: 0, dm: 0, mood: 'idle' }, 0.016);
     scene.add(rig.root);
@@ -1359,13 +1108,15 @@ export class World3D {
     const frame = rig.spec.shot || { y: 0.4, d: 2.7, h: 0.4 };
     cam.position.set(0.6, frame.y + 0.55, frame.d);
     cam.lookAt(0, frame.h, 0);
-    const prevSize = [this.canvas.width, this.canvas.height];
+    const prev = [this.canvas.width, this.canvas.height];
+    this.gl.setRenderTarget(null);
     this.gl.setSize(size, size, false);
     this.gl.render(scene, cam);
     const out = document.createElement('canvas');
     out.width = out.height = size;
     out.getContext('2d').drawImage(this.canvas, 0, 0);
-    this.gl.setSize(prevSize[0], prevSize[1], false);
+    this.gl.setSize(prev[0], prev[1], false);
+    if (rig.dispose) rig.dispose();
     return out;
   }
 }

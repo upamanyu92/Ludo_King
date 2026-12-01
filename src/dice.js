@@ -47,8 +47,8 @@ export class Dice {
   }
 
   /** Called when the realm changes: use the 3D die in 3D realms, with the realm's colours. */
-  setLook(theme) {
-    const want = !!(theme && theme.world3d);
+  setLook(theme, allow3d = true) {
+    const want = !!(theme && theme.world3d) && allow3d;
     if (want && !this.gl && Dice3D.supported()) {
       const g = new Dice3D(this.body);
       if (g.ok) {

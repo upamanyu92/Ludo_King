@@ -64,6 +64,7 @@ for (const [id, folder] of Object.entries(PACK_FOLDERS)) {
 
 const js = await build({
   define: { __PACKS__: JSON.stringify(packs) },
+  loader: { '.hdr': 'binary' }, // the sky (assets/env) is built into the bundle
   entryPoints: [r('src/main.js')],
   bundle: true,
   format: 'iife',

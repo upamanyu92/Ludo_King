@@ -105,7 +105,8 @@ export class UI {
     s.setProperty('--dice-edge', theme.dice.edge);
     s.setProperty('--dice-pip', theme.dice.pip);
     s.setProperty('--dice-glow', theme.dice.glow);
-    if (this.app.dice) this.app.dice.setLook(theme);
+    if (this.app.dice) this.app.dice.setLook(theme, this.app.settings.get('effects') !== 'low');
+    if (this.cameraSeg) this.syncCamera();
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.setAttribute('content', u.bg[0]);
     const line = $('realm-line');
@@ -141,6 +142,16 @@ export class UI {
   }
 
   // ------------------------------------------------------------ setup ---
+
+  /** The camera button and the camera setting follow the realm and the graphics preset. */
+  syncCamera() {
+    const s = this.app.settings;
+    const can3d = !!getTheme(s.get('theme')).world3d && s.get('effects') !== 'low';
+    const btn = $('btn-camera');
+    btn.hidden = !can3d;
+    btn.setAttribute('aria-pressed', String(s.get('camera') === 'top'));
+    if (this.cameraSeg) this.cameraSeg();
+  }
 
   seg(box, options, current, onPick) {
     box.textContent = '';
@@ -534,11 +545,17 @@ export class UI {
     vol.value = String(Math.round(settings.get('volume') * 100));
     vol.addEventListener('input', () => settings.set('volume', Number(vol.value) / 100));
     vol.addEventListener('change', () => this.app.sound.play('six'));
-    const effects = () => this.seg($('set-effects'), [['high', 'High'], ['low', 'Balanced']], settings.get('effects'), (v) => {
+    const effects = () => this.seg($('set-effects'), [['ultra', 'Ultra'], ['high', 'Balanced'], ['low', 'Low-power']], settings.get('effects'), (v) => {
       settings.set('effects', v);
       effects();
+      this.syncCamera();
     });
     effects();
+    this.cameraSeg = () => this.seg($('set-camera'), [['iso', '3D view'], ['top', 'Top-down']], settings.get('camera'), (v) => {
+      settings.set('camera', v);
+      this.syncCamera();
+    });
+    this.syncCamera();
     const speed = () => this.seg($('set-speed'), [['normal', 'Normal'], ['fast', 'Fast']], settings.get('speed'), (v) => {
       settings.set('speed', v);
       speed();
@@ -646,6 +663,10 @@ export class UI {
     on('btn-link', () => app.openLinkLobby());
     on('btn-settings-home', () => this.openSheet('sheet-settings'));
     on('btn-settings-game', () => this.openSheet('sheet-settings'));
+    on('btn-camera', () => {
+      this.app.settings.set('camera', this.app.settings.get('camera') === 'top' ? 'iso' : 'top');
+      this.syncCamera();
+    });
     on('btn-setup-back', () => this.show('home'));
     on('btn-start', () => app.newLocalGame());
     on('btn-pause', () => this.openSheet('sheet-pause'));

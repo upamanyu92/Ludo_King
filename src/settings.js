@@ -16,7 +16,8 @@ export const DEFAULTS = {
   volume: 0.6,
   music: true,
   haptics: true,
-  effects: reducedMotion ? 'low' : 'high', // 'high' | 'low'
+  effects: reducedMotion ? 'low' : 'ultra', // 'ultra' | 'high' (Balanced) | 'low' (Low-Power 2D)
+  camera: 'iso', // 'iso' (tilted 3D view) | 'top' (straight down)
   chatter: true,
   autoMove: true,
   speed: 'normal', // 'normal' | 'fast'

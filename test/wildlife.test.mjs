@@ -5,6 +5,9 @@ import { INFO, ANIMAL_IDS, isAnimal } from '../src/animal-info.js';
 import { POWERS, normalizePack } from '../src/pack.js';
 import { animalOf, fastModeOf, baseModeOf, tierFor, FAST_MODES } from '../src/gait.js';
 import { THEME_IDS, THEMES } from '../src/themes.js';
+import { TEX_KINDS } from '../src/texgen.js';
+import { PIPS, NORMAL } from '../src/diemesh.js';
+import { DEFAULTS } from '../src/settings.js';
 
 const packUrl = new URL('../public/themes/wildlife/', import.meta.url);
 const teamsJson = async () => JSON.parse(await readFile(new URL('teams.json', packUrl), 'utf8'));
@@ -24,7 +27,7 @@ test('every animal has a gait, a footfall sound, a power the game knows and a po
     const a = INFO[id];
     assert.ok(FAST_MODES.includes(a.fast), `${id} fast`);
     assert.ok(['walk', 'swim', 'fly'].includes(a.base), `${id} base`);
-    assert.ok(['splash', 'paw', 'flap', 'croak', 'flutter', 'chitter'].includes(a.sound), `${id} sound`);
+    assert.ok(['splash', 'paw', 'flap', 'croak', 'flutter', 'hum', 'chitter'].includes(a.sound), `${id} sound`);
     assert.ok(POWERS.includes(a.power), `${id} power`);
     assert.ok(['splash', 'claw', 'gust', 'leaf'].includes(a.power), `${id} 3D power`);
     assert.ok(a.shot && a.shot.d > 0, `${id} shot`);
@@ -104,4 +107,36 @@ test('Wildlife & Aquatic is the default 3D realm and the Bluetooth theme list kn
   assert.equal(THEMES.wildlife.world3d, true);
   assert.equal(THEMES.wildlife.name, 'Wildlife & Aquatic');
   for (const id of THEME_IDS) if (id !== 'wildlife') assert.ok(!THEMES[id].world3d, `${id} should stay 2D`);
+});
+
+test('every animal has a surface the texture baker can make, and a coat only if one is painted', () => {
+  for (const id of ANIMAL_IDS) {
+    const a = INFO[id];
+    assert.ok(['fur', 'feather', 'wet', 'scales', 'chitin'].includes(a.skin), `${id} skin`);
+    if (a.skin !== 'wet') assert.ok(TEX_KINDS.includes(a.skin), `${id}: no ${a.skin} texture`);
+    if (a.pattern) assert.ok(TEX_KINDS.includes(a.pattern), `${id}: no ${a.pattern} texture`);
+  }
+  // the board and the biomes need these sets
+  for (const k of ['planks', 'wood', 'stone', 'gold', 'ground', 'moss', 'rock']) assert.ok(TEX_KINDS.includes(k), k);
+});
+
+test('the die is a real die: each face has its number of pips and opposite faces add up to seven', () => {
+  for (let v = 1; v <= 6; v++) {
+    assert.equal(PIPS[v].length, v);
+    assert.equal(NORMAL[v].clone().add(NORMAL[7 - v]).length(), 0);
+  }
+});
+
+test('graphics default to Ultra with the tilted camera, and the presets are the three the settings offer', async () => {
+  assert.ok(['ultra', 'low'].includes(DEFAULTS.effects)); // low only when the device asks for reduced motion
+  assert.equal(DEFAULTS.camera, 'iso');
+  const ui = await readFile(new URL('../src/ui.js', import.meta.url), 'utf8');
+  for (const v of ["'ultra'", "'high'", "'low'", "'iso'", "'top'"]) assert.ok(ui.includes(v), v);
+});
+
+test('vibration grows with the dice: five step patterns, a sprint burst and a double pulse for the dance', async () => {
+  const src = await readFile(new URL('../src/haptics.js', import.meta.url), 'utf8');
+  const steps = [1, 2, 3, 4].map((n) => Number(new RegExp(`step${n}: (\\d+)`).exec(src)[1]));
+  for (let i = 1; i < steps.length; i++) assert.ok(steps[i] > steps[i - 1]);
+  for (const k of ['step5:', 'sprint:', 'dance:', 'tick:']) assert.ok(src.includes(k), k);
 });

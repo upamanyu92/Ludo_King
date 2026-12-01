@@ -82,6 +82,9 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
       </button>
       <p class="status" id="status" aria-live="polite"></p>
+      <button class="icon-btn" id="btn-camera" type="button" aria-label="Switch between the 3D view and the top-down view" aria-pressed="false" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 3.5 7.5v9L12 21l8.5-4.5v-9L12 3Zm0 9L3.5 7.5M12 12l8.5-4.5M12 12v9" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></svg>
+      </button>
       <button class="icon-btn" id="btn-settings-game" type="button" aria-label="Settings">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.2a3.8 3.8 0 1 0 0 7.6 3.8 3.8 0 0 0 0-7.6Zm9 5.3v-3l-2.3-.6a7 7 0 0 0-.7-1.6l1.2-2-2.1-2.2-2.1 1.2a7 7 0 0 0-1.6-.7L12.8 2h-3l-.6 2.4a7 7 0 0 0-1.6.6l-2-1.2-2.2 2.1 1.2 2.1a7 7 0 0 0-.7 1.6L1.5 10.2v3l2.4.6c.2.6.4 1.1.7 1.6l-1.2 2 2.1 2.2 2.1-1.2c.5.3 1 .5 1.6.7l.6 2.4h3l.6-2.4a7 7 0 0 0 1.6-.6l2 1.2 2.2-2.1-1.2-2.1c.3-.5.5-1 .7-1.6l2.3-.4Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
       </button>
@@ -124,9 +127,16 @@
         </div>
         <button class="switch" id="set-haptics" type="button" role="switch" aria-labelledby="lbl-haptics"></button>
       </div>
-      <div class="row">
-        <span id="lbl-effects">Visual effects</span>
+      <div class="row stack">
+        <div>
+          <span id="lbl-effects">Graphics</span>
+          <p class="hint">Ultra is the full 3D picture. Balanced is lighter on the phone. Low-power draws the flat 2D board.</p>
+        </div>
         <div class="seg small" id="set-effects" role="group" aria-labelledby="lbl-effects"></div>
+      </div>
+      <div class="row stack" id="row-camera">
+        <span id="lbl-camera">Camera (3D realms)</span>
+        <div class="seg small" id="set-camera" role="group" aria-labelledby="lbl-camera"></div>
       </div>
       <div class="row">
         <label for="set-chatter" id="lbl-chatter">Character speech bubbles</label>

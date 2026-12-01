@@ -274,12 +274,19 @@ export class Game {
 
   async showRoll(seat, value, res) {
     const { renderer, ui, dice, sound, haptics } = this.app;
-    sound.play('roll');
     haptics.fire('roll');
-    await dice.roll(value, 720 / renderer.speed);
+    // in a 3D realm the die is thrown onto the board and clatters as it bounces; elsewhere it rattles in the plate
+    const thrown = renderer.rollDie(value, 1050 / renderer.speed, seat, (i) => {
+      sound.play('clatter', i);
+      haptics.fire(i ? 'tick' : 'land');
+    });
+    if (!renderer.w3) sound.play('roll');
+    const [onBoard] = await Promise.all([thrown, dice.roll(value, 720 / renderer.speed)]);
     if (this.dead) return;
-    sound.play('land');
-    haptics.fire('land');
+    if (!onBoard) {
+      sound.play('land');
+      haptics.fire('land');
+    }
     if (res.burned) {
       ui.setStatus('Three sixes in a row. Turn lost.');
       sound.play('burn');
@@ -376,7 +383,7 @@ export class Game {
         await renderer.playWalk(e.seat, e.k, e.from, e.to, (i) => {
           if (beast) {
             sound.play('step', { kind: beast.sound, speed: (e.dice - 1) / 5 });
-            if (!sprint) haptics.fire('step');
+            if (!sprint) haptics.fire('step' + Math.min(5, Math.max(1, e.dice)));
           } else {
             sound.play('hop', i - 1);
             haptics.fire('hop');

@@ -102,6 +102,8 @@ export class Renderer {
     this.paused = false;
     this.slots = { board: null, stage: null };
     this.world = null; // the 3D board (world3d.js), made when a 3D theme is first shown
+    this.gfx = 'ultra'; // graphics preset: 'ultra' | 'high' | 'low'
+    this.cameraMode = 'iso'; // 'iso' | 'top'
     this.worldFailed = false;
     this.w3 = false; // true while the 3D board is the one being drawn
     this.buildCast();
@@ -123,10 +125,15 @@ export class Renderer {
     this.resize();
   }
 
+  /**
+   * The graphics preset: 'ultra' and 'high' (shown as Balanced) use the 3D
+   * engine in 3D realms; 'low' is the low-power 2D board everywhere.
+   */
   setQuality(q) {
-    this.quality = q;
-    this.fx.quality = q;
-    if (this.world) this.world.setQuality(q);
+    this.gfx = q === 'ultra' || q === 'low' ? q : 'high';
+    this.quality = q === 'low' ? 'low' : 'high'; // what the 2D effects go by
+    this.fx.quality = this.quality;
+    if (this.world) this.world.setQuality(this.gfx);
     this.resize();
   }
 
@@ -161,7 +168,12 @@ export class Renderer {
     }
     this.stage = box(this.slots.stage);
     for (const p of this.portraits) this.sizePortrait(p);
-    if (this.world && this.world.ok && this.board.size > 20) this.world.resize(this.board, Math.min(this.dpr, this.quality === 'high' ? 2 : 1.25));
+    this.sizeWorld();
+  }
+
+  sizeWorld() {
+    const w = this.world;
+    if (w && w.ok && this.board.size > 20) w.resize(this.board, Math.min(this.dpr, this.gfx === 'ultra' ? 2 : 1.5), this.w, this.h);
   }
 
   /**
@@ -169,7 +181,7 @@ export class Renderer {
    * phone that can do WebGL. Otherwise the 2D board and portrait tokens are used.
    */
   useWorld() {
-    if (this.scene !== 'game' || !this.theme.world3d) return false;
+    if (this.scene !== 'game' || !this.theme.world3d || this.gfx === 'low') return false;
     if (!this.world && !this.worldFailed) this.makeWorld();
     return !!(this.world && this.world.ok && this.board.size >= 20);
   }
@@ -185,9 +197,22 @@ export class Renderer {
       return null;
     }
     this.world = w;
-    w.setQuality(this.quality);
-    if (this.board.size > 20) w.resize(this.board, Math.min(this.dpr, this.quality === 'high' ? 2 : 1.25));
+    w.setQuality(this.gfx);
+    w.setCameraMode(this.cameraMode);
+    this.sizeWorld();
     return w;
+  }
+
+  /** The camera of the 3D board: 'iso' (tilted) or 'top' (straight down). */
+  setCamera(mode) {
+    this.cameraMode = mode === 'top' ? 'top' : 'iso';
+    if (this.world) this.world.setCameraMode(this.cameraMode);
+  }
+
+  /** Throw the big die onto the 3D board. Resolves at once when the board is not in 3D. */
+  rollDie(value, ms, seat, onHit) {
+    if (!this.w3 || ms < 260) return Promise.resolve(false);
+    return this.world.rollDie(value, ms, this.cornerOf(seat), onHit).then(() => true);
   }
 
   /** A picture of an animal for the portraits (see tools/gen_wildlife.py). */
@@ -455,6 +480,7 @@ export class Renderer {
     const team = this.theme.teams[seat];
     const tier = tierFor(dice, fastModeOf(team, k), baseModeOf(team, k));
     const prof = animalOf(team, k); // an animal of the wildlife realm, or null
+    if (this.w3 && tier.dice === 6) this.world.pulse('sprint'); // a small zoom as it takes off
     const g = tk.gait;
     const n = Math.max(1, to - from);
     tk.busy = true;
@@ -586,6 +612,7 @@ export class Renderer {
       const power = teamA.members[e.k].power;
       if (this.w3 && ['splash', 'claw', 'gust', 'leaf'].includes(power)) {
         this.world.captureFx(power, atk.x, atk.y); // a 3D wave, slash, gust or leaf burst
+        this.world.pulse('capture'); // the camera leans in for a moment
         this.shake(8);
       } else {
         this.powerFx(power, px, py, e.seat);

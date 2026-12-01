@@ -195,7 +195,7 @@ export const THEMES = {
       frame: ['#8a5d33', '#4a2f17'], rim: '#ffd166', base: '#2f6b52', tile: ['#fbf3dd', '#f1e6c6'], tileEdge: '#c9b98b',
       line: '#8a6a2f', star: '#ffc531', centre: '#2f6b52', flat: false, glow: true, radius: 0.12,
     },
-    dice: { face: '#ffffff', edge: '#cfe9de', pip: '#12404a', glow: '#ffd166' },
+    dice: { face: '#f8f0dc', edge: '#e0c898', pip: '#b9801f', glow: '#ffd166' }, // ivory, gold pips
     fx: { capture: 'GOTCHA!', home: 'SAFE!', six: 'SIX!', sparks: ['#ffd166', '#ffffff', '#7fe3ff', '#9be85a'], additive: false },
     music: { bpm: 92, root: 52, scale: [0, 2, 4, 5, 7, 9, 11], chords: [0, 4, 5, 3], pad: 'sine', lead: 'triangle', swing: 0.1 },
     sound: { hop: 'wood', capture: 'splash' },
