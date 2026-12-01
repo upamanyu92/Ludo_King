@@ -994,10 +994,11 @@ const MAKERS = {
 };
 export { INFO as ANIMALS, ANIMAL_IDS };
 
-const CFG = { tex: null, detail: 1 };
+const CFG = { tex: null, detail: 1, models: null };
 /**
  * Called by the 3D world before it builds animals: `tex` is the texture baker
- * (texgen.js) their skins come from, `detail` the level of mesh detail (1 or 0).
+ * (texgen.js) their skins come from, `detail` the level of mesh detail (1 or 0),
+ * `models` the authored .glb animals (models.js) to use in place of the built ones.
  */
 export function configureAnimals(o) {
   Object.assign(CFG, o);
@@ -1059,7 +1060,11 @@ const SKINS = new WeakMap();
 function skin(key, make) {
   let m = SKINS.get(CFG.tex);
   if (!m) SKINS.set(CFG.tex, (m = new Map()));
-  if (!m.has(key)) m.set(key, make());
+  if (!m.has(key)) {
+    const mat = make();
+    mat.name = key.replace(/[:.]/g, '_');
+    m.set(key, mat);
+  }
   return m.get(key);
 }
 
@@ -1130,11 +1135,13 @@ function painter(rig, spec) {
 export function buildAnimal(id) {
   const key = MAKERS[id] ? id : 'beetle';
   const spec = INFO[key];
+  if (CFG.models && CFG.models.has(key)) return CFG.models.build(key, spec);
   built = { eyes: [] };
   const rig = MAKERS[key]();
   const eyeList = built.eyes;
   built = null;
   rig.spec = spec;
+  rig.eyes = eyeList;
   if (CFG.tex) {
     const { meshes, skeleton } = compileRig(rig.root, painter(rig, spec));
     rig.dispose = () => {
@@ -1151,6 +1158,7 @@ export function buildAnimal(id) {
   }
   // life that every animal shares: it breathes, and it blinks
   const act = rig.update;
+  rig.raw = act; // the pose alone, without the breathing and blinking: what the .glb exporter records
   const chest = rig.root.children[0];
   let blink = 1.5 + Math.random() * 3;
   let shut = 0;

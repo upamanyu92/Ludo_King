@@ -261,6 +261,36 @@ The pack lives in `public/themes/wildlife/`. `teams.json` is written by
 any pack can name an `"animal"` (see `src/animal-info.js` for the sixteen) and
 a power of `splash`, `claw`, `gust` or `leaf`.
 
+### Animals as .glb files (Blender)
+
+The sixteen animals are also shipped as `.glb` files in `public/models/`, and the
+game uses them when they load (fetched on demand, only the animals of the game
+being played, and only on the Ultra preset). If a file is missing or fails to
+load, that animal is built in code, as before.
+
+Each file holds the mesh, its skeleton, its textures (WebP) and eleven animation
+clips: `idle`, `walk`, `run`, `sprint`, `dance0` to `dance3`, `sad`, `cheer`,
+`dizzy`. `src/models.js` mixes them from the token's state: the gait phase sets
+the stride, speed picks walk, run or sprint, and a safe-house dance plays the
+dance clip.
+
+To make or change them:
+
+1. `python3 tools/export_glb.py` builds every animal with its real skins in
+   headless Chrome, records the clips by posing the rig, and writes
+   `assets/models-src/*.glb` (not committed; it is regenerated).
+2. Open any of them in Blender to sculpt, repaint or re-rig. Keep the clip
+   names and the bone names (`models.json` names the chest and eye bones).
+3. `python3 tools/blender/refine.py [src] [out]` imports each file with the
+   `bpy` module (`pip install bpy`) or inside Blender
+   (`blender -b -P tools/blender/refine.py`), tidies it, limits skin weights to
+   four bones, and writes `public/models/*.glb` plus `models.json`.
+4. `python3 tools/glb_anim.py` photographs the files beside the code-built animals
+   in the same poses; `python3 tools/glb_check.py` plays the game with them.
+
+Joints in the files carry no scale: the shape scale of each part is folded into
+its children's offsets, because Blender drops bone scale on import.
+
 ## Movement and dancing
 
 Tokens in the older realms are drawn with a faux 3D pose on the canvas (lean,
@@ -320,8 +350,8 @@ src/
   ui.js          screens, plates, setup, settings, lobby
   main.js        wiring
   index.html, styles.css
-public/          files copied next to index.html (the three packs: custom, legends, wildlife)
-test/            node:test suites: rules, computer players, the packs, wildlife, the group link
+public/          files copied next to index.html (the three packs, and the .glb animals in models/)
+test/            node:test suites: rules, computer players, the packs, wildlife, the .glb animals, the group link
 tools/           headless-browser scripts used during development
 android/         Capacitor Android project
   app/src/main/java/.../BluetoothLinkPlugin.java   native Bluetooth link

@@ -1,0 +1,146 @@
+{
+ "bear": {
+  "shadowR": 0.39,
+  "hover": 0,
+  "eyes": [
+   "bone33",
+   "bone37"
+  ],
+  "chest": "bone1"
+ },
+ "beetle": {
+  "shadowR": 0.3,
+  "hover": 0,
+  "eyes": [
+   "bone9",
+   "bone13"
+  ],
+  "chest": "bone1"
+ },
+ "butterfly": {
+  "shadowR": 0.3,
+  "hover": 0.42,
+  "eyes": [
+   "bone5",
+   "bone9"
+  ],
+  "chest": "bone1"
+ },
+ "cardinal": {
+  "shadowR": 0.18000000000000002,
+  "hover": 0.34,
+  "eyes": [
+   "bone10",
+   "bone14"
+  ],
+  "chest": "bone1"
+ },
+ "cheetah": {
+  "shadowR": 0.21000000000000002,
+  "hover": 0,
+  "eyes": [
+   "bone32",
+   "bone36"
+  ],
+  "chest": "bone1"
+ },
+ "dolphin": {
+  "shadowR": 0.4,
+  "hover": 0.16,
+  "eyes": [
+   "bone21",
+   "bone25"
+  ],
+  "chest": "bone1"
+ },
+ "flamingo": {
+  "shadowR": 0.30600000000000005,
+  "hover": 0.5,
+  "eyes": [
+   "bone15",
+   "bone19"
+  ],
+  "chest": "bone1"
+ },
+ "frog": {
+  "shadowR": 0.32,
+  "hover": 0,
+  "eyes": [
+   "bone7",
+   "bone12"
+  ],
+  "chest": "bone1"
+ },
+ "grasshopper": {
+  "shadowR": 0.3,
+  "hover": 0,
+  "eyes": [
+   "bone10",
+   "bone14"
+  ],
+  "chest": "bone1"
+ },
+ "hawk": {
+  "shadowR": 0.36000000000000004,
+  "hover": 0.34,
+  "eyes": [
+   "bone10",
+   "bone14"
+  ],
+  "chest": "bone1"
+ },
+ "lion": {
+  "shadowR": 0.30000000000000004,
+  "hover": 0,
+  "eyes": [
+   "bone33",
+   "bone37"
+  ],
+  "chest": "bone1"
+ },
+ "macaw": {
+  "shadowR": 0.28800000000000003,
+  "hover": 0.34,
+  "eyes": [
+   "bone11",
+   "bone15"
+  ],
+  "chest": "bone1"
+ },
+ "manta": {
+  "shadowR": 0.5,
+  "hover": 0.2,
+  "eyes": [
+   "bone6",
+   "bone10"
+  ],
+  "chest": "bone1"
+ },
+ "orca": {
+  "shadowR": 0.4,
+  "hover": 0.18,
+  "eyes": [
+   "bone22",
+   "bone26"
+  ],
+  "chest": "bone1"
+ },
+ "tiger": {
+  "shadowR": 0.28500000000000003,
+  "hover": 0,
+  "eyes": [
+   "bone33",
+   "bone37"
+  ],
+  "chest": "bone1"
+ },
+ "turtle": {
+  "shadowR": 0.4,
+  "hover": 0.17,
+  "eyes": [
+   "bone8",
+   "bone12"
+  ],
+  "chest": "bone1"
+ }
+}

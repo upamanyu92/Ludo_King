@@ -15,7 +15,8 @@ import {
   SRGBColorSpace, ACESFilmicToneMapping, PCFSoftShadowMap, AdditiveBlending, DoubleSide,
 } from 'three';
 import { YARD_ORIGIN, pointOf } from './board.js';
-import { buildAnimal, configureAnimals } from './animals.js';
+import { buildAnimal, configureAnimals, ANIMALS } from './animals.js';
+import { Models } from './models.js';
 import { tickGait, danceMove } from './gait.js';
 import { TexGen } from './texgen.js';
 import { makeEnvironment } from './env.js';
@@ -666,6 +667,7 @@ export class World3D {
     this.board = null;
     this.tex = null;
     this.key = '';
+    this.models = new Models();
     this.quality = 'ultra';
     this.density = 1;
     this.texScale = 1;
@@ -747,7 +749,18 @@ export class World3D {
       if (this.tex) this.tex.dispose();
       this.tex = new TexGen(this.gl, this.texScale);
     }
-    configureAnimals({ tex: this.tex, detail: this.quality === 'ultra' ? 1 : 0 });
+    // animals made as .glb files, when there are any (only the ones this game uses are fetched)
+    if (this.quality === 'ultra') {
+      const want = {};
+      for (let i = 0; i < r.active.length; i++) {
+        const team = r.active[i] && r.theme.teams[i];
+        for (const m of (team && team.members) || []) if (m && m.animal && ANIMALS[m.animal]) want[m.animal] = ANIMALS[m.animal];
+      }
+      this.models.load(want).then((added) => {
+        if (added) this.key = ''; // rebuild once they have arrived
+      });
+    }
+    configureAnimals({ tex: this.tex, detail: this.quality === 'ultra' ? 1 : 0, models: this.quality === 'ultra' ? this.models : null });
     this.board = new Diorama(this, r.theme, r.rot, r.active);
     this.scene.add(this.board.group);
     this.die.look(r.theme.dice);
