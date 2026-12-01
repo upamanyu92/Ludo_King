@@ -39,7 +39,7 @@ The game has Play Games Services built in: sign-in, 11 achievements, 2 leaderboa
 | Quickest Win | Smaller is better | Numeric, 0 decimals, unit: turns | `leaderboard_quickest_win` |
 
 6. **Testers.** Under Testing, add your own Google account (and your closed-testing group) as Play Games testers; until the game's Play Games project is published only they can sign in.
-7. **Get the resources.** On the Achievements page, then the Leaderboards page, choose **Get resources**, then **Android**. Copy the `<string>` lines they give you over the `unset` lines in `android/app/src/main/res/values/games_ids.xml`, and set `app_id` to your Application ID. Keep every other line.
+7. **Get the resources.** On the Achievements page, then the Leaderboards page, choose **Get resources**, then **Android**. Copy the `<string>` lines they give you over the `unset` lines in `android/app/src/main/res/values/games_ids.xml`, and set `app_id` to your Application ID. Leave out the `package_name` line the console includes (it is already in `strings.xml`; a second one stops the build). Keep every other line.
 8. **Build and upload** a new release (the Release workflow raises the version code by itself). Test sign-in on a phone, play a game and win, and check the Achievements and Leaderboards buttons in Settings.
 9. **Publish** the Play Games Services project from the Configuration page (Publishing). Players outside the tester list can sign in after that.
 
