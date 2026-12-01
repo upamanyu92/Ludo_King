@@ -8,7 +8,7 @@ android {
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         // Release bundles get a new, higher code on every run (-PversionCode, set by the Release workflow); Play rejects repeats
-        versionCode (project.findProperty('versionCode') ?: 3).toString().toInteger()
+        versionCode Integer.parseInt(project.findProperty('versionCode')?.toString() ?: '3')
         versionName "1.1"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
