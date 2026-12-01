@@ -7,7 +7,8 @@ android {
         applicationId "com.upamanyu.ludorealms"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 2
+        // Release bundles get a new, higher code on every run (-PversionCode, set by the Release workflow); Play rejects repeats
+        versionCode (project.findProperty('versionCode') ?: 3).toString().toInteger()
         versionName "1.1"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {

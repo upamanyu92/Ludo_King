@@ -8,5 +8,5 @@
 3. **Run the workflow** "Release bundle" (Actions tab > Run workflow). It tests, builds and signs
    `app-release.aab` (minSdk 24, targetSdk 36) and uploads it as the `ludo-realms-release-aab` artifact.
 4. **Upload the .aab** in Play Console > Production (or Internal testing first). Turn on Play App Signing.
-5. For each later release raise `versionCode` in `android/app/build.gradle` (Play rejects repeats).
+5. The version code goes up by itself: the Release workflow builds with `versionCode = run number + 100`, so every bundle is higher than the last (Play rejects repeats). The value is in the run's summary. Local builds use the default in `android/app/build.gradle`; raise it by hand if you upload one of those.
 6. Fill the listing from `store-listing.md`; upload the images from this folder.

@@ -34,12 +34,14 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: ./gradlew bundleRelease --no-daemon
+        run: ./gradlew bundleRelease --no-daemon -PversionCode=$((GITHUB_RUN_NUMBER + 100))
       - name: Check the minimum SDK is 24 or higher (Play automatic protection)
         run: |
           min=$(sed -n 's/.*minSdkVersion = \([0-9]*\).*/\1/p' android/variables.gradle)
           echo "minSdkVersion=$min"
           [ "$min" -ge 24 ]
+      - name: Report the version code
+        run: echo "versionCode=$((GITHUB_RUN_NUMBER + 100))" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
           name: ludo-realms-release-aab
