@@ -1,14 +1,22 @@
 # Dev tool: play a whole group game between N browser tabs (the tab transport
 # stands in for Bluetooth), check every tab ends with the same board, play a
 # rematch, then drop one player mid-game and check the game carries on.
-# usage: python3 tools/link_test.py [players=4] [theme=custom]
-import sys, pathlib, functools, http.server, threading
+# usage: [MODE=tab|room|quick] python3 tools/link_test.py [players=4] [theme=custom]
+#   MODE=room / quick play through a local relay (server/) instead of tabs.
+import sys, os, pathlib, functools, http.server, threading, subprocess, time
 from playwright.sync_api import sync_playwright
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 N = int(sys.argv[1]) if len(sys.argv) > 1 else 4
 THEME = sys.argv[2] if len(sys.argv) > 2 else 'custom'
 OUT = pathlib.Path('/tmp/ludo'); OUT.mkdir(exist_ok=True)
+MODE = os.environ.get('MODE', 'tab')
+RELAY = None
+SUFFIX = ''
+if MODE != 'tab':
+    RELAY = subprocess.Popen(['node', str(ROOT / 'server' / 'index.js')], env={**os.environ, 'PORT': '8791'}, stdout=subprocess.PIPE)
+    time.sleep(1)
+    SUFFIX = '?server=ws://127.0.0.1:8791'
 
 class Quiet(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a, **k):
@@ -53,7 +61,7 @@ with sync_playwright() as p:
         q = ctx.new_page()
         q.on('console', lambda m, i=i: errors.append(f'p{i} console: ' + m.text) if m.type == 'error' and 'Failed to load resource' not in m.text else None)
         q.on('pageerror', lambda e, i=i: errors.append(f'p{i} pageerror: ' + str(e)))
-        q.goto('http://127.0.0.1:8766/index.html')
+        q.goto('http://127.0.0.1:8766/index.html' + SUFFIX)
         q.wait_for_timeout(500)
         q.evaluate("() => { const a = window.__ludo; a.settings.set('sound', false); a.settings.set('music', false); a.settings.set('autoMove', true); a.settings.set('name', 'P' + Math.floor(Math.random()*90+10)); }")
         pages.append(q)
@@ -62,15 +70,34 @@ with sync_playwright() as p:
     # guests start on a different realm: the host's custom teams must carry over
     for g in guests:
         g.evaluate("() => window.__ludo.setTheme('pirate')")
-    host.click('#btn-link'); host.click('#btn-tab-host'); host.wait_for_timeout(300)
-    for i, g in enumerate(guests):
-        g.click('#btn-link'); g.click('#btn-tab-join')
-        host.wait_for_function(f"() => document.querySelectorAll('#lobby-roster li').length === {i + 2}", timeout=6000)
+    if MODE == 'tab':
+        host.click('#btn-link'); host.click('#btn-tab-host'); host.wait_for_timeout(300)
+        for i, g in enumerate(guests):
+            g.click('#btn-link'); g.click('#btn-tab-join')
+            host.wait_for_function(f"() => document.querySelectorAll('#lobby-roster li').length === {i + 2}", timeout=6000)
+    elif MODE == 'room':
+        host.click('#btn-link'); host.click('#btn-link-online'); host.click('#btn-online-host')
+        host.wait_for_selector('#room-code', timeout=8000)
+        code = host.inner_text('#room-code').strip()
+        print('room code  :', code)
+        for i, g in enumerate(guests):
+            g.click('#btn-link'); g.click('#btn-link-online')
+            g.fill('#link-code', code.lower()); g.click('#btn-online-join')
+            host.wait_for_function(f"() => document.querySelectorAll('#lobby-roster li').length === {i + 2}", timeout=8000)
+    else:
+        for q in pages:
+            q.click('#btn-link'); q.click('#btn-link-online'); q.click('#btn-online-quick')
     guests[0].wait_for_timeout(400)
-    print('host lobby :', host.evaluate("() => [...document.querySelectorAll('#lobby-roster li')].map(li => li.textContent)"))
-    print('guest lobby:', guests[-1].evaluate("() => [...document.querySelectorAll('#lobby-roster li')].map(li => li.textContent)"))
+    if MODE != 'quick':
+        print('host lobby :', host.evaluate("() => [...document.querySelectorAll('#lobby-roster li')].map(li => li.textContent)"))
+        print('guest lobby:', guests[-1].evaluate("() => [...document.querySelectorAll('#lobby-roster li')].map(li => li.textContent)"))
     host.screenshot(path=str(OUT / 'link4-lobby-host.png'))
-    host.click('#btn-link-start')
+    if MODE != 'quick':
+        host.click('#btn-link-start')
+    else:
+        for q in pages:
+            q.wait_for_function("() => window.__ludo.game && window.__ludo.game.link", timeout=15000)
+        host.wait_for_timeout(500)
     host.wait_for_timeout(900)
     for q in pages:
         q.evaluate("() => { window.__ludo.renderer.speed = 30; }")
@@ -125,6 +152,7 @@ with sync_playwright() as p:
     print('  states equal:', len({i['sum'] for i in infos}) == 1)
     print('  rankings    :', [q.evaluate("() => window.__ludo.game.state.ranking.join('')") for q in rest])
     srv.shutdown()
+    if RELAY: RELAY.terminate()
     for e in errors:
         print('ERR', e)
     b.close()

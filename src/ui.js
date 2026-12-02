@@ -6,6 +6,7 @@ import { loadEdits, saveEdits, savePortrait, deletePortrait, cropPortrait } from
 import { HOME_POS } from './board.js';
 import { clamp } from './util.js';
 import { playGames } from './playgames.js';
+import { isNativeApp } from './net.js';
 
 const $ = (id) => document.getElementById(id);
 const ORDINAL = ['1st', '2nd', '3rd', '4th'];
@@ -613,26 +614,49 @@ export class UI {
       return list;
     };
 
-    if (view === 'menu') {
+    const nameField = () => {
       const name = el('input', { type: 'text', id: 'link-name', maxlength: '14', placeholder: 'Your name', value: app.settings.get('name') || '', autocomplete: 'off' });
       name.addEventListener('input', () => app.settings.set('name', name.value.trim()));
+      return [el('label', { for: 'link-name', class: 'hint', text: 'Name shown to the other players' }), name];
+    };
+
+    if (view === 'menu') {
       body.append(
-        hint('Up to four phones, one board. Turn Bluetooth on and open Ludo Realms on every phone. One of you hosts and up to three friends join.'),
-        el('label', { for: 'link-name', class: 'hint', text: 'Name shown to your friends' }), name,
-        el('div', { class: 'pair' },
-          btn('Host a game', () => app.linkOpen('host', 'bluetooth'), 'btn primary', 'btn-link-host'),
-          btn('Join a game', () => app.linkOpen('guest', 'bluetooth'), 'btn', 'btn-link-join')));
-    } else if (view === 'web') {
+        hint('Up to four players, one board. Play over the internet from anywhere, or pair phones over Bluetooth when you are in the same room.'),
+        ...nameField(),
+        btn('Play online', () => app.ui.renderLink('online'), 'btn primary big', 'btn-link-online'),
+        isNativeApp()
+          ? el('div', { class: 'pair' },
+              btn('Host over Bluetooth', () => app.linkOpen('host', 'bluetooth'), 'btn', 'btn-link-host'),
+              btn('Join over Bluetooth', () => app.linkOpen('guest', 'bluetooth'), 'btn', 'btn-link-join'))
+          : el('div', { class: 'pair' },
+              btn('Host in this tab', () => app.linkOpen('host', 'tab'), 'btn', 'btn-tab-host'),
+              btn('Join from this tab', () => app.linkOpen('guest', 'tab'), 'btn', 'btn-tab-join')),
+        isNativeApp() ? null : hint('Bluetooth needs the Android app. The tab buttons link up to four tabs of this browser, which is handy for trying the game.'));
+    } else if (view === 'online') {
+      const code = el('input', { type: 'text', id: 'link-code', maxlength: '4', placeholder: 'ABCD', autocomplete: 'off', autocapitalize: 'characters', inputmode: 'text', class: 'code-input' });
+      code.addEventListener('input', () => {
+        code.value = code.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+      });
+      const join = () => {
+        if (code.value.length === 4) app.linkOpen('guest', 'online', { mode: 'join', code: code.value });
+        else code.focus();
+      };
+      code.addEventListener('keydown', (e) => e.key === 'Enter' && join());
       body.append(
-        hint('Bluetooth play needs the Android app. A web browser cannot open a Bluetooth connection between phones.'),
-        hint('Build the app from the android folder of the project, or download the APK that the project builds on GitHub. Then choose Bluetooth game on every phone.'),
-        hint('You can try the same group link here between up to four tabs of this browser: host in one tab and join from the others.'),
-        el('div', { class: 'pair' },
-          btn('Host in this tab', () => app.linkOpen('host', 'tab'), 'btn', 'btn-tab-host'),
-          btn('Join from this tab', () => app.linkOpen('guest', 'tab'), 'btn', 'btn-tab-join')));
+        btn('Find opponents', () => app.linkOpen('host', 'online', { mode: 'quick' }), 'btn primary big', 'btn-online-quick'),
+        hint('Quick match pairs you with other players who are looking right now, up to four.'),
+        btn('Create a private room', () => app.linkOpen('host', 'online', { mode: 'host' }), 'btn', 'btn-online-host'),
+        el('label', { for: 'link-code', class: 'hint', text: 'Or enter a friend\'s room code' }),
+        el('div', { class: 'pair' }, code, btn('Join', join, 'btn', 'btn-online-join')),
+        btn('Back', () => app.linkCancel(true)));
+    } else if (view === 'quick') {
+      body.append(wait(data.waiting > 1 ? `${data.waiting} players are waiting. Starting shortly.` : 'Looking for other players. The game starts when two to four are found.'),
+        btn('Cancel', () => app.linkCancel(true)));
     } else if (view === 'hosting') {
       body.append(wait('Waiting for friends to join.'),
-        hint(data.tab ? 'Open this page in up to three more tabs and choose Join from this tab.' : 'Your phone is visible to nearby phones for two minutes. Ask your friends to choose Join a game.'),
+        data.online && data.code ? el('p', { class: 'room-code', id: 'room-code', 'aria-label': 'Room code ' + data.code.split('').join(' ') }, data.code) : null,
+        hint(data.online ? 'Tell your friends this code. They choose Play online, then enter it.' : data.tab ? 'Open this page in up to three more tabs and choose Join from this tab.' : 'Your phone is visible to nearby phones for two minutes. Ask your friends to choose Join a game.'),
         btn('Cancel', () => app.linkCancel(true)));
     } else if (view === 'joining') {
       const list = el('ul', { class: 'devices', id: 'device-list' });
@@ -647,7 +671,7 @@ export class UI {
     } else if (view === 'lobby-host') {
       const names = data.names || [];
       const room = names.length < 4;
-      body.append(hint(`${names.length} of 4 players are here.${room ? ' Up to ' + (4 - names.length) + ' more can still join, or start now.' : ' The table is full.'}`),
+      body.append(data.code && !data.auto ? el('p', { class: 'room-code', id: 'room-code' }, data.code) : null, hint(data.auto ? `${names.length} players found. Starting.` : `${names.length} of 4 players are here.${room ? ' Up to ' + (4 - names.length) + ' more can still join, or start now.' : ' The table is full.'}`),
         roster(names, app.renderer.theme),
         btn('Start the game', () => app.linkStart(), 'btn primary big', 'btn-link-start'),
         btn('Disconnect', () => app.linkCancel(true)));

@@ -27,6 +27,7 @@ export const DEFAULTS = {
   players: 4,
   cpus: 3,
   name: '',
+  server: '', // relay address override for online games; empty uses the built-in one
 };
 
 function read(key) {

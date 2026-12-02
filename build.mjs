@@ -63,7 +63,10 @@ for (const [id, folder] of Object.entries(PACK_FOLDERS)) {
 }
 
 const js = await build({
-  define: { __PACKS__: JSON.stringify(packs) },
+  define: {
+    __PACKS__: JSON.stringify(packs),
+    __RELAY__: JSON.stringify(process.env.RELAY_URL || 'wss://ludo-realms-relay.onrender.com'),
+  },
   loader: { '.hdr': 'binary' }, // the sky (assets/env) is built into the bundle
   entryPoints: [r('src/main.js')],
   bundle: true,

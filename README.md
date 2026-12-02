@@ -315,6 +315,10 @@ low graphics setting the shading pass is skipped.
 | iPhone and iPad | No vibration API. Recent iOS versions give a light tick through a fallback; older ones stay silent |
 | Desktop browsers | No |
 
+## Play online
+
+**Play with friends** on the home screen has three ways to play with up to four people: online through the relay in `server/` (a private room with a four-letter code, or quick match with random opponents), Bluetooth between Android phones, or tabs of one browser for trying it out. Online and Bluetooth share the same host-authoritative game link, so a dropped player is replaced by the computer. See `server/README.md` to run or deploy the relay; set `RELAY_URL` when building to use your own server. `MODE=room|quick python3 tools/link_test.py` plays whole 4-player games through a local relay.
+
 ## Google Play Games Services
 
 Sign-in, 11 achievements, 2 leaderboards and a cloud save (progress and

@@ -3,6 +3,7 @@
 // The game talks to a Link, which talks to a transport:
 //   BluetoothTransport - the Android app's native Bluetooth plugin
 //   TabTransport       - browser tabs on one device (for trying it out)
+//   OnlineTransport    - a WebSocket to the relay in server/ (rooms by code, quick match)
 // Messages are small JSON objects with a type field `t`.
 
 import { Capacitor, registerPlugin } from '@capacitor/core';
@@ -31,6 +32,19 @@ class Emitter {
 }
 
 export const MAX_FRIENDS = 3;
+
+/* global __RELAY__ */
+/** Address of the relay: the Settings override, ?server= in the page address, or the built-in one. */
+export function relayUrl(override) {
+  let url = override || '';
+  try {
+    url = url || new URLSearchParams(window.location.search).get('server') || '';
+  } catch {
+    /* no window */
+  }
+  if (!url) url = typeof __RELAY__ !== 'undefined' ? __RELAY__ : '';
+  return url;
+}
 
 /** Bluetooth Classic serial links through the native Android plugin. */
 export class BluetoothTransport extends Emitter {
@@ -190,6 +204,156 @@ export class TabTransport extends Emitter {
     window.removeEventListener('pagehide', this.bye);
     if (this.ch) this.ch.close();
     this.ch = null;
+  }
+}
+
+/** Plays over the internet through the relay server in server/. */
+export class OnlineTransport extends Emitter {
+  constructor(url) {
+    super();
+    this.kind = 'online';
+    this.url = url;
+    this.ws = null;
+    this.role = null;
+    this.peers = new Set();
+    this.dead = false;
+  }
+
+  init() {
+    return new Promise((resolve, reject) => {
+      let settled = false;
+      let ws;
+      try {
+        ws = new WebSocket(this.url);
+      } catch {
+        reject(new Error('The game server address is not valid.'));
+        return;
+      }
+      this.ws = ws;
+      const timer = setTimeout(() => {
+        if (settled) return;
+        settled = true;
+        try {
+          ws.close();
+        } catch {
+          /* ignore */
+        }
+        reject(new Error('Could not reach the game server. It may be waking up; try again in a few seconds.'));
+      }, 20000);
+      ws.onopen = () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        this.beat = setInterval(() => this.tx({ op: 'ping' }), 20000);
+        resolve();
+      };
+      ws.onmessage = (ev) => {
+        let m;
+        try {
+          m = JSON.parse(ev.data);
+        } catch {
+          return;
+        }
+        this.onServer(m);
+      };
+      ws.onerror = () => {};
+      ws.onclose = () => {
+        clearInterval(this.beat);
+        if (!settled) {
+          settled = true;
+          clearTimeout(timer);
+          reject(new Error('Could not reach the game server. Check your internet connection.'));
+          return;
+        }
+        if (this.dead) return;
+        this.dead = true;
+        const reason = 'The connection to the game server was lost.';
+        if (this.role === 'host') for (const id of [...this.peers]) this.emit('close', { peer: id, reason });
+        else if (this.role === 'guest') this.emit('close', { peer: 'host', reason });
+        this.emit('offline', reason);
+        this.peers.clear();
+      };
+    });
+  }
+
+  tx(o) {
+    if (this.ws && this.ws.readyState === 1) this.ws.send(JSON.stringify(o));
+  }
+
+  onServer(m) {
+    switch (m.op) {
+      case 'hosted':
+        this.role = 'host';
+        this.emit('hosted', { code: m.code, auto: !!m.auto });
+        break;
+      case 'joined':
+        this.role = 'guest';
+        this.peers.add('host');
+        this.emit('open', { peer: 'host', name: m.host || 'Host' });
+        break;
+      case 'queued':
+        this.emit('queued', { waiting: m.waiting || 1 });
+        break;
+      case 'peer':
+        this.peers.add(m.id);
+        this.emit('open', { peer: m.id, name: m.name || 'Friend' });
+        break;
+      case 'gone':
+        if (this.peers.delete(m.id)) this.emit('close', { peer: m.id, reason: 'A friend left the game.' });
+        break;
+      case 'hostgone':
+        if (this.peers.delete('host')) this.emit('close', { peer: 'host', reason: m.reason || 'The host left the game.' });
+        break;
+      case 'data':
+        if (m.d && typeof m.d === 'object') this.emit('message', m.d, m.from === 'host' ? 'host' : m.from);
+        break;
+      case 'error':
+        this.emit('fault', { code: m.code, message: m.message || 'The game server refused that.' });
+        break;
+      default:
+    }
+  }
+
+  async host(name) {
+    this.role = 'host';
+    this.tx({ op: 'host', name });
+  }
+
+  /** Host: the game started, close the room to newcomers. */
+  async stopHosting() {
+    this.tx({ op: 'lock' });
+  }
+
+  async join(code, name) {
+    this.role = 'guest';
+    this.tx({ op: 'join', code, name });
+  }
+
+  async quick(name) {
+    this.tx({ op: 'quick', name });
+  }
+
+  async devices() {
+    return [];
+  }
+
+  async scan() {}
+
+  send(obj, peer = null) {
+    if (this.role === 'host') this.tx(peer ? { op: 'data', d: obj, to: peer } : { op: 'data', d: obj });
+    else this.tx({ op: 'data', d: obj });
+  }
+
+  async close() {
+    this.dead = true;
+    clearInterval(this.beat);
+    this.peers.clear();
+    try {
+      if (this.ws) this.ws.close();
+    } catch {
+      /* ignore */
+    }
+    this.ws = null;
   }
 }
 

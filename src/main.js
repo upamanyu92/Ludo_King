@@ -13,7 +13,7 @@ import { playGames } from './playgames.js';
 import { getTheme, THEME_IDS, TEAM_IDS, setCustomPack, assignCustomTeams, customOrder, isPackTheme } from './themes.js';
 import { loadPack, PACK_IDS } from './pack.js';
 import { loadEdits, loadPortraits } from './edits.js';
-import { Link, BluetoothTransport, TabTransport, isNativeApp } from './net.js';
+import { Link, BluetoothTransport, TabTransport, OnlineTransport, relayUrl, isNativeApp } from './net.js';
 
 const canvas = document.getElementById('scene');
 
@@ -251,11 +251,13 @@ const app = {
   // ------------------------------------------------------------- link ---
 
   openLinkLobby() {
-    this.ui.renderLink(isNativeApp() ? 'menu' : 'web');
+    this.ui.renderLink('menu');
     this.ui.openSheet('sheet-link');
   },
 
   dropLink() {
+    clearTimeout(this.linkAutoTimer);
+    this.linkAutoTimer = null;
     const link = this.link;
     this.link = null;
     if (link) link.close().catch(() => {});
@@ -264,29 +266,44 @@ const app = {
   /** Close button or Cancel in the lobby. */
   linkCancel(backToMenu) {
     this.dropLink();
-    if (backToMenu) this.ui.renderLink(isNativeApp() ? 'menu' : 'web');
+    if (backToMenu) this.ui.renderLink('menu');
     else this.ui.closeSheet('sheet-link');
   },
 
-  async linkOpen(role, kind) {
+  /**
+   * Open a group link. kind: 'bluetooth' | 'tab' | 'online'.
+   * Online takes `how`: 'host' (private room), 'join' (with `code`) or 'quick' (random opponents).
+   */
+  async linkOpen(role, kind, how = {}) {
     this.dropLink();
-    const transport = kind === 'tab' ? new TabTransport() : new BluetoothTransport();
-    const link = new Link(transport, role, this.settings.get('name') || 'Player');
+    const myName = (this.settings.get('name') || 'Player').slice(0, 14);
+    const transport =
+      kind === 'tab' ? new TabTransport() : kind === 'online' ? new OnlineTransport(relayUrl(this.settings.get('server'))) : new BluetoothTransport();
+    const link = new Link(transport, how.mode === 'quick' ? 'guest' : role, myName);
     this.link = link;
     const mine = () => this.link === link;
     const lobby = () => {
       if (!mine() || this.ui.screen === 'game' || link.closed) return;
-      if (role === 'host') {
-        if (link.peers.size) this.ui.renderLink('lobby-host', { names: link.names() });
-        else this.ui.renderLink('hosting', { tab: kind === 'tab' });
+      if (link.isHost) {
+        if (link.peers.size) this.ui.renderLink('lobby-host', { names: link.names(), code: this.linkCode, auto: this.linkAuto });
+        else this.ui.renderLink('hosting', { tab: kind === 'tab', online: kind === 'online', code: this.linkCode });
       } else {
-        this.ui.renderLink('lobby-guest', { host: link.peerName, names: link.names() });
+        this.ui.renderLink('lobby-guest', { host: link.peerName, names: link.names(), online: kind === 'online' });
       }
     };
+    this.linkCode = null;
+    this.linkAuto = false;
     link.on('open', () => {
       this.sound.play('link');
       this.haptics.fire('link');
       lobby();
+      // Quick match: the server already picked the players, so the host starts at once.
+      if (mine() && link.isHost && this.linkAuto && !this.linkAutoTimer) {
+        this.linkAutoTimer = setTimeout(() => {
+          this.linkAutoTimer = null;
+          if (mine() && this.ui.screen !== 'game') this.linkStart();
+        }, 1500);
+      }
     });
     link.on('roster', lobby);
     link.on('start', (info) => {
@@ -301,13 +318,40 @@ const app = {
         this.ui.renderLink('error', { message: reason });
       }
     });
+    if (kind === 'online') {
+      transport.on('hosted', ({ code, auto }) => {
+        link.role = 'host'; // a quick match only learns its seat at the table from the server
+        link.peerName = 'Friend';
+        this.linkCode = code;
+        this.linkAuto = auto;
+        if (mine() && !link.open) this.ui.renderLink(auto ? 'quick' : 'hosting', { online: true, code, waiting: 0 });
+      });
+      transport.on('queued', ({ waiting }) => mine() && this.ui.renderLink('quick', { waiting }));
+      transport.on('fault', ({ message }) => {
+        if (!mine()) return;
+        this.link = null;
+        transport.close().catch(() => {});
+        this.sound.play('error');
+        this.ui.renderLink('error', { message });
+      });
+    }
     transport.on('device', (d) => this.ui.addDevice(d));
     transport.on('scanDone', () => this.ui.scanDone());
     try {
-      this.ui.renderLink('connecting', { peer: kind === 'tab' ? 'the other tab' : 'Bluetooth' });
+      this.ui.renderLink('connecting', { peer: kind === 'tab' ? 'the other tab' : kind === 'online' ? 'the game server' : 'Bluetooth' });
       await transport.init();
       if (!mine()) return;
-      if (role === 'host') {
+      if (kind === 'online') {
+        if (how.mode === 'quick') {
+          this.ui.renderLink('quick', { waiting: 1 });
+          await transport.quick(myName);
+        } else if (how.mode === 'join') {
+          this.ui.renderLink('connecting', { peer: 'room ' + how.code });
+          await transport.join(how.code, myName);
+        } else {
+          await transport.host(myName);
+        }
+      } else if (role === 'host') {
         await transport.host();
         if (mine() && !link.open) this.ui.renderLink('hosting', { tab: kind === 'tab' });
       } else if (kind === 'tab') {
@@ -325,7 +369,7 @@ const app = {
         transport.close().catch(() => {});
         this.sound.play('error');
         this.haptics.fire('error');
-        this.ui.renderLink('error', { message: (err && err.message) || 'Could not start Bluetooth.' });
+        this.ui.renderLink('error', { message: (err && err.message) || 'Could not start the connection.' });
       }
     }
   },
