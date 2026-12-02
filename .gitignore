@@ -2,3 +2,17 @@ node_modules/
 .DS_Store
 *.log
 assets/models-src/
+
+# Signing keys and secrets: never commit these (release signing uses CI secrets)
+*.jks
+*.keystore
+*.p12
+key.properties
+keystore.properties
+.env
+.env.*
+!.env.example
+
+# IDE / OS
+.idea/
+*.iml
